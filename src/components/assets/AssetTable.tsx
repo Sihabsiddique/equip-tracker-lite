@@ -1,0 +1,158 @@
+import { useState } from "react";
+import { Asset } from "@/data/mockAssets";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Eye, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+
+interface AssetTableProps {
+  assets: Asset[];
+  onView: (asset: Asset) => void;
+  onEdit: (asset: Asset) => void;
+  onDelete: (id: number) => void;
+}
+
+const ITEMS_PER_PAGE = 10;
+
+export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+  
+  const totalPages = Math.ceil(assets.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const currentAssets = assets.slice(startIndex, endIndex);
+
+  const getStatusBadge = (status: Asset["status"]) => {
+    const variants = {
+      "Active": "default",
+      "Replaced": "secondary",
+      "Pending Replacement": "destructive"
+    } as const;
+    
+    return (
+      <Badge variant={variants[status]}>
+        {status}
+      </Badge>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-border bg-card overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-12">SL</TableHead>
+              <TableHead>Division</TableHead>
+              <TableHead>District</TableHead>
+              <TableHead>Upazila</TableHead>
+              <TableHead>Union</TableHead>
+              <TableHead>PoP Location</TableHead>
+              <TableHead>Equipment</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead>Installation</TableHead>
+              <TableHead>End of Life</TableHead>
+              <TableHead className="text-center">Replacements</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-center">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {currentAssets.map((asset, index) => (
+              <TableRow key={asset.id}>
+                <TableCell className="font-medium">{startIndex + index + 1}</TableCell>
+                <TableCell>{asset.division}</TableCell>
+                <TableCell>{asset.district}</TableCell>
+                <TableCell>{asset.upazila}</TableCell>
+                <TableCell>{asset.union}</TableCell>
+                <TableCell>{asset.popLocation}</TableCell>
+                <TableCell className="font-medium">{asset.name}</TableCell>
+                <TableCell className="text-right">{asset.qty}</TableCell>
+                <TableCell>{new Date(asset.dateOfInstallation).toLocaleDateString()}</TableCell>
+                <TableCell>{new Date(asset.endOfLife).toLocaleDateString()}</TableCell>
+                <TableCell className="text-center">{asset.replacementTimes}</TableCell>
+                <TableCell>{getStatusBadge(asset.status)}</TableCell>
+                <TableCell>
+                  <div className="flex items-center justify-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onView(asset)}
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEdit(asset)}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onDelete(asset.id)}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">
+            Showing {startIndex + 1} to {Math.min(endIndex, assets.length)} of {assets.length} entries
+          </p>
+          
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Button>
+            
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
+                <Button
+                  key={page}
+                  variant={currentPage === page ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setCurrentPage(page)}
+                  className="w-8"
+                >
+                  {page}
+                </Button>
+              ))}
+            </div>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
