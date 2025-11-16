@@ -14,16 +14,156 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      assets: {
+        Row: {
+          brand: string
+          core_input: string | null
+          created_at: string
+          created_by: string | null
+          date_of_installation: string
+          description: string | null
+          district: string
+          division: string
+          end_of_life: string
+          id: string
+          model: string
+          name: string
+          pop_location: string
+          qty: number
+          reasons_of_replacement: string | null
+          remarks: string | null
+          replacement_brand: string | null
+          replacement_date: string | null
+          replacement_description: string | null
+          replacement_model: string | null
+          replacement_qty: number | null
+          replacement_times: number | null
+          status: string
+          type: string
+          union_name: string
+          upazila: string
+          updated_at: string
+          verified_by: string | null
+        }
+        Insert: {
+          brand: string
+          core_input?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_of_installation: string
+          description?: string | null
+          district: string
+          division: string
+          end_of_life: string
+          id?: string
+          model: string
+          name: string
+          pop_location: string
+          qty?: number
+          reasons_of_replacement?: string | null
+          remarks?: string | null
+          replacement_brand?: string | null
+          replacement_date?: string | null
+          replacement_description?: string | null
+          replacement_model?: string | null
+          replacement_qty?: number | null
+          replacement_times?: number | null
+          status?: string
+          type: string
+          union_name: string
+          upazila: string
+          updated_at?: string
+          verified_by?: string | null
+        }
+        Update: {
+          brand?: string
+          core_input?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_of_installation?: string
+          description?: string | null
+          district?: string
+          division?: string
+          end_of_life?: string
+          id?: string
+          model?: string
+          name?: string
+          pop_location?: string
+          qty?: number
+          reasons_of_replacement?: string | null
+          remarks?: string | null
+          replacement_brand?: string | null
+          replacement_date?: string | null
+          replacement_description?: string | null
+          replacement_model?: string | null
+          replacement_qty?: number | null
+          replacement_times?: number | null
+          status?: string
+          type?: string
+          union_name?: string
+          upazila?: string
+          updated_at?: string
+          verified_by?: string | null
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          division: string | null
+          full_name: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          division?: string | null
+          full_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          division?: string | null
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "verifier" | "operator"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +290,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "verifier", "operator"],
+    },
   },
 } as const
