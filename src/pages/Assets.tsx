@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AssetTable } from "@/components/assets/AssetTable";
 import { AssetFilters } from "@/components/assets/AssetFilters";
 import { AssetFormModal } from "@/components/assets/AssetFormModal";
+import { EOLAlert } from "@/components/assets/EOLAlert";
 import { mockAssets, Asset } from "@/data/mockAssets";
-import { toast } from "@/hooks/use-toast";
+import { exportToCSV, exportToExcel } from "@/utils/exportUtils";
+import { toast } from "sonner";
 
 export default function Assets() {
   const [assets, setAssets] = useState(mockAssets);
@@ -52,10 +54,7 @@ export default function Assets() {
 
   const handleDelete = (id: number) => {
     setAssets(assets.filter((a) => a.id !== id));
-    toast({
-      title: "Asset Deleted",
-      description: "The asset has been removed from the inventory.",
-    });
+    toast.success("Asset deleted successfully");
   };
 
   const handleSave = (assetData: Partial<Asset>) => {
@@ -66,16 +65,10 @@ export default function Assets() {
         replacementTimes: 0,
       } as Asset;
       setAssets([...assets, newAsset]);
-      toast({
-        title: "Asset Added",
-        description: "New asset has been added to the inventory.",
-      });
+      toast.success("Asset added successfully");
     } else if (modalMode === "edit" && selectedAsset) {
       setAssets(assets.map((a) => (a.id === selectedAsset.id ? { ...a, ...assetData } : a)));
-      toast({
-        title: "Asset Updated",
-        description: "Asset information has been updated.",
-      });
+      toast.success("Asset updated successfully");
     }
   };
 
@@ -86,11 +79,35 @@ export default function Assets() {
           <h2 className="text-3xl font-bold text-foreground">Asset Management</h2>
           <p className="text-muted-foreground">Manage your equipment inventory</p>
         </div>
-        <Button onClick={handleAddNew}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add New Asset
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              exportToCSV(filteredAssets);
+              toast.success("CSV exported successfully");
+            }}
+          >
+            <FileDown className="h-4 w-4 mr-2" />
+            Export CSV
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              exportToExcel(filteredAssets);
+              toast.success("Excel exported successfully");
+            }}
+          >
+            <FileDown className="h-4 w-4 mr-2" />
+            Export Excel
+          </Button>
+          <Button onClick={handleAddNew}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add New Asset
+          </Button>
+        </div>
       </div>
+
+      <EOLAlert assets={assets} />
 
       <AssetFilters
         searchQuery={searchQuery}
