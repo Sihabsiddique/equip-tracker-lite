@@ -1,11 +1,12 @@
-import { useState, useEffect } from "react";
-import { Plus, FileDown } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Plus, FileDown, Upload, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AssetTable } from "@/components/assets/AssetTable";
 import { AssetFilters } from "@/components/assets/AssetFilters";
 import { AssetFormModal } from "@/components/assets/AssetFormModal";
 import { EOLAlert } from "@/components/assets/EOLAlert";
 import { exportToCSV, exportToExcel } from "@/utils/exportUtils";
+import { importFromExcel, downloadTemplate } from "@/utils/importUtils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -53,6 +54,7 @@ export default function Assets() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
   const [modalMode, setModalMode] = useState<"create" | "edit" | "view">("create");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchAssets();
@@ -176,6 +178,55 @@ export default function Assets() {
     }
   };
 
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const loadingToast = toast.loading("Importing assets...");
+
+    try {
+      const result = await importFromExcel(file);
+
+      if (!result.success || !result.data) {
+        toast.dismiss(loadingToast);
+        toast.error("Import failed", {
+          description: result.errors?.join('\n') || "Unknown error",
+        });
+        return;
+      }
+
+      // Bulk insert assets
+      const { error } = await supabase
+        .from('assets')
+        .insert(
+          result.data.map((asset) => ({
+            ...asset as any,
+            created_by: user?.id,
+            replacement_times: asset.replacement_times || 0,
+          }))
+        );
+
+      if (error) throw error;
+
+      toast.dismiss(loadingToast);
+      toast.success(`Successfully imported ${result.data.length} assets`);
+      fetchAssets();
+    } catch (error) {
+      toast.dismiss(loadingToast);
+      console.error('Error importing assets:', error);
+      toast.error("Failed to import assets");
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -192,6 +243,30 @@ export default function Assets() {
           <p className="text-muted-foreground">Manage your equipment inventory</p>
         </div>
         <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={() => {
+              downloadTemplate();
+              toast.success("Template downloaded");
+            }}
+          >
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Download Template
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={handleImportClick}
+          >
+            <Upload className="h-4 w-4 mr-2" />
+            Import Excel
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            onChange={handleFileChange}
+            className="hidden"
+          />
           <Button 
             variant="outline" 
             onClick={() => {
