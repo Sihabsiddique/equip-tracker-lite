@@ -25,45 +25,60 @@ export function importFromExcel(file: File): Promise<ImportResult> {
         jsonData.forEach((row: any, index: number) => {
           const rowNum = index + 2; // +2 because Excel is 1-indexed and has header row
 
-          // Map Excel columns to asset fields
+          // Map Excel columns to asset fields (matching the actual Excel format)
+          const equipmentName = row['Name']?.toString().trim();
+          
+          // Derive type from equipment name for better categorization
+          const deriveType = (name: string | undefined): string => {
+            if (!name) return 'Equipment';
+            const nameLower = name.toLowerCase();
+            if (nameLower.includes('router')) return 'Router';
+            if (nameLower.includes('odf')) return 'ODF';
+            if (nameLower.includes('power') || nameLower.includes('battery')) return 'Power System';
+            if (nameLower.includes('rack')) return 'Network Rack';
+            if (nameLower.includes('switch')) return 'Switch';
+            return 'Equipment';
+          };
+
           const asset: Partial<Asset> = {
             division: row['Division']?.toString().trim(),
             district: row['District']?.toString().trim(),
             upazila: row['Upazila']?.toString().trim(),
             union_name: row['Union']?.toString().trim(),
             pop_location: row['PoP Location']?.toString().trim(),
-            name: row['Name']?.toString().trim(),
+            name: equipmentName,
             brand: row['Brand']?.toString().trim(),
             model: row['Model']?.toString().trim(),
             description: row['Description']?.toString().trim() || null,
             core_input: row['Core Input']?.toString().trim() || null,
             qty: row['Qty'] ? parseInt(row['Qty']) : 1,
             date_of_installation: row['Date of Installation']?.toString().trim(),
-            end_of_life: row['End of Life']?.toString().trim(),
-            type: row['Type']?.toString().trim(),
-            status: row['Status']?.toString().trim() || 'Active',
+            end_of_life: row['End of life']?.toString().trim(), // Note: lowercase 'life' in Excel
+            type: deriveType(equipmentName),
+            status: 'Active', // Default status as it's not in the Excel
             remarks: row['Remarks']?.toString().trim() || null,
-            replacement_brand: row['Replacement Brand']?.toString().trim() || null,
-            replacement_model: row['Replacement Model']?.toString().trim() || null,
-            replacement_qty: row['Replacement Qty'] ? parseInt(row['Replacement Qty']) : null,
+            replacement_brand: row['Brand.1']?.toString().trim() || null, // Replacement columns come after equipment
+            replacement_model: row['Model.1']?.toString().trim() || null,
+            replacement_description: row['Description.1']?.toString().trim() || null,
+            replacement_qty: row['Qty.1'] ? parseInt(row['Qty.1']) : null,
             replacement_date: row['Replacement Date']?.toString().trim() || null,
-            replacement_times: row['Replacement Times'] ? parseInt(row['Replacement Times']) : 0,
-            reasons_of_replacement: row['Reasons']?.toString().trim() || null,
-            verified_by: row['Verified By']?.toString().trim() || null,
+            replacement_times: row['Replacement Times']?.toString().trim() ? parseInt(row['Replacement Times']) : 0,
+            reasons_of_replacement: row['Reasons of Replacement']?.toString().trim() || null,
+            verified_by: row['Verifyed by CA/IE']?.toString().trim() || null, // Note: typo in Excel
           };
 
-          // Validate required fields
+          // Validate required fields - skip empty rows
+          if (!asset.division && !asset.district && !asset.name) {
+            return; // Skip completely empty rows
+          }
+
           if (!asset.division) errors.push(`Row ${rowNum}: Division is required`);
           if (!asset.district) errors.push(`Row ${rowNum}: District is required`);
           if (!asset.upazila) errors.push(`Row ${rowNum}: Upazila is required`);
           if (!asset.union_name) errors.push(`Row ${rowNum}: Union is required`);
-          if (!asset.pop_location) errors.push(`Row ${rowNum}: PoP Location is required`);
-          if (!asset.name) errors.push(`Row ${rowNum}: Name is required`);
+          if (!asset.name) errors.push(`Row ${rowNum}: Equipment Name is required`);
           if (!asset.brand) errors.push(`Row ${rowNum}: Brand is required`);
           if (!asset.model) errors.push(`Row ${rowNum}: Model is required`);
-          if (!asset.date_of_installation) errors.push(`Row ${rowNum}: Date of Installation is required`);
-          if (!asset.end_of_life) errors.push(`Row ${rowNum}: End of Life is required`);
-          if (!asset.type) errors.push(`Row ${rowNum}: Type is required`);
 
           if (errors.length === 0 || errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {
             assets.push(asset);
@@ -95,34 +110,35 @@ export function importFromExcel(file: File): Promise<ImportResult> {
 }
 
 export function downloadTemplate() {
+  // Match the exact format from the provided Excel file
   const headers = [
+    'SL',
     'Division',
     'District',
     'Upazila',
     'Union',
     'PoP Location',
-    'Name',
-    'Brand',
-    'Model',
-    'Description',
+    'Name', // Equipment Name
+    'Brand', // Equipment Brand
+    'Model', // Equipment Model
+    'Description', // Equipment Description
     'Core Input',
     'Qty',
     'Date of Installation',
-    'End of Life',
-    'Type',
-    'Status',
-    'Replacement Brand',
-    'Replacement Model',
-    'Replacement Qty',
+    'End of life', // Note: lowercase 'life' to match Excel
+    'Brand', // Replacement Brand (xlsx will auto-rename to Brand.1)
+    'Model', // Replacement Model (xlsx will auto-rename to Model.1)
+    'Description', // Replacement Description (xlsx will auto-rename to Description.1)
+    'Qty', // Replacement Qty (xlsx will auto-rename to Qty.1)
     'Replacement Date',
     'Replacement Times',
-    'Reasons',
-    'Verified By',
+    'Reasons of Replacement',
+    'Verifyed by CA/IE', // Note: keeping the typo to match Excel
     'Remarks',
   ];
 
   const worksheet = XLSX.utils.aoa_to_sheet([headers]);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Assets');
-  XLSX.writeFile(workbook, 'asset_import_template.xlsx');
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
+  XLSX.writeFile(workbook, 'Equipment_Inventory_Template.xlsx');
 }
