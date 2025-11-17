@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Asset } from "@/data/mockAssets";
+import { Asset } from "@/types/asset";
 import {
   Dialog,
   DialogContent,
@@ -33,16 +33,16 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
     division: "",
     district: "",
     upazila: "",
-    union: "",
-    popLocation: "",
+    union_name: "",
+    pop_location: "",
     name: "",
     brand: "",
     model: "",
     description: "",
-    coreInput: 0,
-    qty: 0,
-    dateOfInstallation: "",
-    endOfLife: "",
+    core_input: "",
+    qty: 1,
+    date_of_installation: "",
+    end_of_life: "",
     type: "New Installation",
     status: "Active",
   });
@@ -55,16 +55,16 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
         division: "",
         district: "",
         upazila: "",
-        union: "",
-        popLocation: "",
+        union_name: "",
+        pop_location: "",
         name: "",
         brand: "",
         model: "",
         description: "",
-        coreInput: 0,
-        qty: 0,
-        dateOfInstallation: "",
-        endOfLife: "",
+        core_input: "",
+        qty: 1,
+        date_of_installation: "",
+        end_of_life: "",
         type: "New Installation",
         status: "Active",
       });
@@ -131,22 +131,22 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="union">Union *</Label>
+              <Label htmlFor="union_name">Union *</Label>
               <Input
-                id="union"
-                value={formData.union}
-                onChange={(e) => setFormData({ ...formData, union: e.target.value })}
+                id="union_name"
+                value={formData.union_name || ""}
+                onChange={(e) => setFormData({ ...formData, union_name: e.target.value })}
                 required
                 disabled={isReadOnly}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="popLocation">PoP Location *</Label>
+              <Label htmlFor="pop_location">POP Location *</Label>
               <Input
-                id="popLocation"
-                value={formData.popLocation}
-                onChange={(e) => setFormData({ ...formData, popLocation: e.target.value })}
+                id="pop_location"
+                value={formData.pop_location || ""}
+                onChange={(e) => setFormData({ ...formData, pop_location: e.target.value })}
                 required
                 disabled={isReadOnly}
               />
@@ -186,12 +186,11 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="coreInput">Core Input</Label>
+              <Label htmlFor="core_input">Core Input</Label>
               <Input
-                id="coreInput"
-                type="number"
-                value={formData.coreInput}
-                onChange={(e) => setFormData({ ...formData, coreInput: parseInt(e.target.value) })}
+                id="core_input"
+                value={formData.core_input || ""}
+                onChange={(e) => setFormData({ ...formData, core_input: e.target.value })}
                 disabled={isReadOnly}
               />
             </div>
@@ -209,24 +208,24 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="dateOfInstallation">Date of Installation *</Label>
+              <Label htmlFor="date_of_installation">Date of Installation *</Label>
               <Input
-                id="dateOfInstallation"
+                id="date_of_installation"
                 type="date"
-                value={formData.dateOfInstallation}
-                onChange={(e) => setFormData({ ...formData, dateOfInstallation: e.target.value })}
+                value={formData.date_of_installation || ""}
+                onChange={(e) => setFormData({ ...formData, date_of_installation: e.target.value })}
                 required
                 disabled={isReadOnly}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="endOfLife">End of Life *</Label>
+              <Label htmlFor="end_of_life">End of Life *</Label>
               <Input
-                id="endOfLife"
+                id="end_of_life"
                 type="date"
-                value={formData.endOfLife}
-                onChange={(e) => setFormData({ ...formData, endOfLife: e.target.value })}
+                value={formData.end_of_life || ""}
+                onChange={(e) => setFormData({ ...formData, end_of_life: e.target.value })}
                 required
                 disabled={isReadOnly}
               />

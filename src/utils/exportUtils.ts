@@ -1,4 +1,4 @@
-import { Asset } from '@/data/mockAssets';
+import { Asset } from '@/types/asset';
 
 export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
   const headers = [
@@ -34,25 +34,25 @@ export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
         asset.division,
         asset.district,
         asset.upazila,
-        asset.union,
-        asset.popLocation,
+        asset.union_name,
+        asset.pop_location,
         asset.name,
         asset.brand,
         asset.model,
         asset.description || '',
-        asset.coreInput || '',
+        asset.core_input || '',
         asset.qty,
-        asset.dateOfInstallation,
-        asset.endOfLife,
+        asset.date_of_installation,
+        asset.end_of_life,
         asset.type,
         asset.status,
-        asset.replacementBrand || '',
-        asset.replacementModel || '',
-        asset.replacementQty || '',
-        asset.replacementDate || '',
-        asset.replacementTimes || 0,
-        asset.reasonsOfReplacement || '',
-        asset.verifiedBy || '',
+        asset.replacement_brand || '',
+        asset.replacement_model || '',
+        asset.replacement_qty || '',
+        asset.replacement_date || '',
+        asset.replacement_times || 0,
+        asset.reasons_of_replacement || '',
+        asset.verified_by || '',
         asset.remarks || '',
       ]
         .map((field) => `"${String(field).replace(/"/g, '""')}"`)

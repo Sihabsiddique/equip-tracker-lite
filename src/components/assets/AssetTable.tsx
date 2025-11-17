@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Asset } from "@/data/mockAssets";
+import { Asset } from "@/types/asset";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -16,7 +16,7 @@ interface AssetTableProps {
   assets: Asset[];
   onView: (asset: Asset) => void;
   onEdit: (asset: Asset) => void;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
 }
 
 const ITEMS_PER_PAGE = 10;
@@ -54,7 +54,7 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
               <TableHead>District</TableHead>
               <TableHead>Upazila</TableHead>
               <TableHead>Union</TableHead>
-              <TableHead>PoP Location</TableHead>
+              <TableHead>POP Location</TableHead>
               <TableHead>Equipment</TableHead>
               <TableHead className="text-right">Qty</TableHead>
               <TableHead>Installation</TableHead>
@@ -71,13 +71,13 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
                 <TableCell>{asset.division}</TableCell>
                 <TableCell>{asset.district}</TableCell>
                 <TableCell>{asset.upazila}</TableCell>
-                <TableCell>{asset.union}</TableCell>
-                <TableCell>{asset.popLocation}</TableCell>
+                <TableCell>{asset.union_name}</TableCell>
+                <TableCell>{asset.pop_location}</TableCell>
                 <TableCell className="font-medium">{asset.name}</TableCell>
                 <TableCell className="text-right">{asset.qty}</TableCell>
-                <TableCell>{new Date(asset.dateOfInstallation).toLocaleDateString()}</TableCell>
-                <TableCell>{new Date(asset.endOfLife).toLocaleDateString()}</TableCell>
-                <TableCell className="text-center">{asset.replacementTimes}</TableCell>
+                <TableCell>{new Date(asset.date_of_installation).toLocaleDateString()}</TableCell>
+                <TableCell>{new Date(asset.end_of_life).toLocaleDateString()}</TableCell>
+                <TableCell className="text-center">{asset.replacement_times || 0}</TableCell>
                 <TableCell>{getStatusBadge(asset.status)}</TableCell>
                 <TableCell>
                   <div className="flex items-center justify-center gap-2">

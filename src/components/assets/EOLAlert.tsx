@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle } from 'lucide-react';
-import { Asset } from '@/data/mockAssets';
+import { Asset } from '@/types/asset';
 
 interface EOLAlertProps {
   assets: Asset[];
@@ -16,7 +16,7 @@ export function EOLAlert({ assets }: EOLAlertProps) {
     threeMonthsFromNow.setMonth(threeMonthsFromNow.getMonth() + 3);
 
     const eolAssets = assets.filter((asset) => {
-      const eolDate = new Date(asset.endOfLife);
+      const eolDate = new Date(asset.end_of_life);
       return eolDate >= now && eolDate <= threeMonthsFromNow && asset.status === 'Active';
     });
 
@@ -34,7 +34,7 @@ export function EOLAlert({ assets }: EOLAlertProps) {
         <ul className="mt-2 list-disc list-inside">
           {alertAssets.slice(0, 3).map((asset) => (
             <li key={asset.id}>
-              {asset.name} at {asset.popLocation} - {new Date(asset.endOfLife).toLocaleDateString()}
+              {asset.name} at {asset.pop_location} - {new Date(asset.end_of_life).toLocaleDateString()}
             </li>
           ))}
           {alertAssets.length > 3 && (
