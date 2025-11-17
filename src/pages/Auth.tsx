@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { loginSchema, signUpSchema } from '@/lib/validations';
+import { toast } from 'sonner';
 
 export default function Auth() {
   const { signIn, signUp, user } = useAuth();
@@ -15,11 +17,13 @@ export default function Auth() {
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [loginErrors, setLoginErrors] = useState<Record<string, string>>({});
 
   // Signup form state
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupFullName, setSignupFullName] = useState('');
+  const [signupErrors, setSignupErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (user) {
@@ -29,6 +33,25 @@ export default function Auth() {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoginErrors({});
+    
+    // Validate input
+    const validation = loginSchema.safeParse({
+      email: loginEmail,
+      password: loginPassword,
+    });
+
+    if (!validation.success) {
+      const errors: Record<string, string> = {};
+      validation.error.errors.forEach((error) => {
+        if (error.path[0]) {
+          errors[error.path[0].toString()] = error.message;
+        }
+      });
+      setLoginErrors(errors);
+      return;
+    }
+
     setIsLoading(true);
     await signIn(loginEmail, loginPassword);
     setIsLoading(false);
@@ -36,6 +59,26 @@ export default function Auth() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSignupErrors({});
+
+    // Validate input
+    const validation = signUpSchema.safeParse({
+      fullName: signupFullName,
+      email: signupEmail,
+      password: signupPassword,
+    });
+
+    if (!validation.success) {
+      const errors: Record<string, string> = {};
+      validation.error.errors.forEach((error) => {
+        if (error.path[0]) {
+          errors[error.path[0].toString()] = error.message;
+        }
+      });
+      setSignupErrors(errors);
+      return;
+    }
+
     setIsLoading(true);
     await signUp(signupEmail, signupPassword, signupFullName);
     setIsLoading(false);
@@ -69,6 +112,9 @@ export default function Auth() {
                     onChange={(e) => setLoginEmail(e.target.value)}
                     required
                   />
+                  {loginErrors.email && (
+                    <p className="text-sm text-destructive">{loginErrors.email}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="login-password">Password</Label>
@@ -79,6 +125,9 @@ export default function Auth() {
                     onChange={(e) => setLoginPassword(e.target.value)}
                     required
                   />
+                  {loginErrors.password && (
+                    <p className="text-sm text-destructive">{loginErrors.password}</p>
+                  )}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? 'Signing in...' : 'Sign In'}
@@ -98,6 +147,9 @@ export default function Auth() {
                     onChange={(e) => setSignupFullName(e.target.value)}
                     required
                   />
+                  {signupErrors.fullName && (
+                    <p className="text-sm text-destructive">{signupErrors.fullName}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
@@ -109,6 +161,9 @@ export default function Auth() {
                     onChange={(e) => setSignupEmail(e.target.value)}
                     required
                   />
+                  {signupErrors.email && (
+                    <p className="text-sm text-destructive">{signupErrors.email}</p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-password">Password</Label>
@@ -120,6 +175,9 @@ export default function Auth() {
                     required
                     minLength={6}
                   />
+                  {signupErrors.password && (
+                    <p className="text-sm text-destructive">{signupErrors.password}</p>
+                  )}
                 </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
                   {isLoading ? 'Creating account...' : 'Create Account'}

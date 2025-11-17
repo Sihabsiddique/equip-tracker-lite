@@ -1,0 +1,30 @@
+export interface Asset {
+  id: string;
+  division: string;
+  district: string;
+  upazila: string;
+  union_name: string;
+  pop_location: string;
+  name: string;
+  brand: string;
+  model: string;
+  description?: string | null;
+  core_input?: string | null;
+  qty: number;
+  date_of_installation: string;
+  end_of_life: string;
+  type: string;
+  status: string;
+  remarks?: string | null;
+  replacement_brand?: string | null;
+  replacement_model?: string | null;
+  replacement_description?: string | null;
+  replacement_qty?: number | null;
+  replacement_date?: string | null;
+  reasons_of_replacement?: string | null;
+  verified_by?: string | null;
+  replacement_times?: number | null;
+  created_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
