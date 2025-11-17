@@ -28,6 +28,16 @@ export function importFromExcel(file: File): Promise<ImportResult> {
           // Map Excel columns to asset fields (matching the actual Excel format)
           const equipmentName = row['Name']?.toString().trim();
           
+          // Skip completely empty rows (no division, district, or equipment name)
+          if (!row['Division'] && !row['District'] && !equipmentName) {
+            return;
+          }
+
+          // Skip rows that don't have equipment data (placeholder rows)
+          if (!equipmentName) {
+            return;
+          }
+          
           // Derive type from equipment name for better categorization
           const deriveType = (name: string | undefined): string => {
             if (!name) return 'Equipment';
@@ -45,42 +55,37 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             district: row['District']?.toString().trim(),
             upazila: row['Upazila']?.toString().trim(),
             union_name: row['Union']?.toString().trim(),
-            pop_location: row['PoP Location']?.toString().trim(),
+            pop_location: row['PoP Location']?.toString().trim() || null,
             name: equipmentName,
             brand: row['Brand']?.toString().trim(),
             model: row['Model']?.toString().trim(),
             description: row['Description']?.toString().trim() || null,
             core_input: row['Core Input']?.toString().trim() || null,
             qty: row['Qty'] ? parseInt(row['Qty']) : 1,
-            date_of_installation: row['Date of Installation']?.toString().trim(),
-            end_of_life: row['End of life']?.toString().trim(), // Note: lowercase 'life' in Excel
+            date_of_installation: row['Date of Installation']?.toString().trim() || null,
+            end_of_life: row['End of life']?.toString().trim() || null,
             type: deriveType(equipmentName),
-            status: 'Active', // Default status as it's not in the Excel
+            status: 'Active',
             remarks: row['Remarks']?.toString().trim() || null,
-            replacement_brand: row['Brand.1']?.toString().trim() || null, // Replacement columns come after equipment
+            replacement_brand: row['Brand.1']?.toString().trim() || null,
             replacement_model: row['Model.1']?.toString().trim() || null,
             replacement_description: row['Description.1']?.toString().trim() || null,
             replacement_qty: row['Qty.1'] ? parseInt(row['Qty.1']) : null,
             replacement_date: row['Replacement Date']?.toString().trim() || null,
             replacement_times: row['Replacement Times']?.toString().trim() ? parseInt(row['Replacement Times']) : 0,
             reasons_of_replacement: row['Reasons of Replacement']?.toString().trim() || null,
-            verified_by: row['Verifyed by CA/IE']?.toString().trim() || null, // Note: typo in Excel
+            verified_by: row['Verifyed by CA/IE']?.toString().trim() || null,
           };
 
-          // Validate required fields - skip empty rows
-          if (!asset.division && !asset.district && !asset.name) {
-            return; // Skip completely empty rows
-          }
-
+          // Validate only the critical required fields
           if (!asset.division) errors.push(`Row ${rowNum}: Division is required`);
           if (!asset.district) errors.push(`Row ${rowNum}: District is required`);
-          if (!asset.upazila) errors.push(`Row ${rowNum}: Upazila is required`);
-          if (!asset.union_name) errors.push(`Row ${rowNum}: Union is required`);
           if (!asset.name) errors.push(`Row ${rowNum}: Equipment Name is required`);
           if (!asset.brand) errors.push(`Row ${rowNum}: Brand is required`);
           if (!asset.model) errors.push(`Row ${rowNum}: Model is required`);
 
-          if (errors.length === 0 || errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {
+          // Only add asset if there are no errors for this specific row
+          if (errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {
             assets.push(asset);
           }
         });
