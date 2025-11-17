@@ -7,6 +7,8 @@ export interface ImportResult {
   errors?: string[];
 }
 
+export type ImportMode = 'insert' | 'update' | 'upsert';
+
 export function importFromExcel(file: File): Promise<ImportResult> {
   return new Promise((resolve) => {
     const reader = new FileReader();

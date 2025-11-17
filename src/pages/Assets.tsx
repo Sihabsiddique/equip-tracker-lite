@@ -10,6 +10,14 @@ import { importFromExcel, downloadTemplate } from "@/utils/importUtils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface Asset {
   id: string;
@@ -54,6 +62,8 @@ export default function Assets() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedAsset, setSelectedAsset] = useState<Asset | null>(null);
   const [modalMode, setModalMode] = useState<"create" | "edit" | "view">("create");
+  const [importMode, setImportMode] = useState<'insert' | 'update' | 'upsert'>('insert');
+  const [showImportModeDialog, setShowImportModeDialog] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -179,6 +189,11 @@ export default function Assets() {
   };
 
   const handleImportClick = () => {
+    setShowImportModeDialog(true);
+  };
+
+  const handleImportModeConfirm = () => {
+    setShowImportModeDialog(false);
     fileInputRef.current?.click();
   };
 
@@ -199,21 +214,83 @@ export default function Assets() {
         return;
       }
 
-      // Bulk insert assets
-      const { error } = await supabase
-        .from('assets')
-        .insert(
-          result.data.map((asset) => ({
-            ...asset as any,
-            created_by: user?.id,
-            replacement_times: asset.replacement_times || 0,
-          }))
-        );
+      let successCount = 0;
+      let updateCount = 0;
+      let insertCount = 0;
 
-      if (error) throw error;
+      if (importMode === 'insert') {
+        // Insert all assets into the database
+        const { data: insertedAssets, error: insertError } = await supabase
+          .from('assets')
+          .insert(
+            result.data.map((asset) => ({
+              ...asset as any,
+              created_by: user?.id,
+              replacement_times: asset.replacement_times || 0,
+            }))
+          )
+          .select();
+
+        if (insertError) throw insertError;
+
+        successCount = insertedAssets?.length || 0;
+        insertCount = successCount;
+      } else if (importMode === 'update' || importMode === 'upsert') {
+        // Process each asset individually for update/upsert
+        for (const asset of result.data) {
+          // Find existing asset based on unique fields
+          const { data: existingAssets } = await supabase
+            .from('assets')
+            .select('id')
+            .eq('division', asset.division!)
+            .eq('district', asset.district!)
+            .eq('upazila', asset.upazila!)
+            .eq('union_name', asset.union_name!)
+            .eq('name', asset.name!);
+
+          if (existingAssets && existingAssets.length > 0) {
+            // Asset exists - update it
+            const { error: updateError } = await supabase
+              .from('assets')
+              .update({
+                ...asset as any,
+                id: undefined, // Remove id from update
+                created_by: undefined, // Don't update created_by
+                created_at: undefined, // Don't update created_at
+              })
+              .eq('id', existingAssets[0].id);
+
+            if (!updateError) {
+              updateCount++;
+              successCount++;
+            }
+          } else if (importMode === 'upsert') {
+            // Asset doesn't exist and mode is upsert - insert it
+            const { error: insertError } = await supabase
+              .from('assets')
+              .insert({
+                ...asset as any,
+                created_by: user?.id,
+                replacement_times: asset.replacement_times || 0,
+              });
+
+            if (!insertError) {
+              insertCount++;
+              successCount++;
+            }
+          }
+        }
+      }
 
       toast.dismiss(loadingToast);
-      toast.success(`Successfully imported ${result.data.length} assets`);
+      
+      const message = importMode === 'insert' 
+        ? `Successfully imported ${insertCount} assets`
+        : importMode === 'update'
+        ? `Successfully updated ${updateCount} assets`
+        : `Successfully imported ${insertCount} new and updated ${updateCount} existing assets`;
+
+      toast.success(message);
       fetchAssets();
     } catch (error) {
       toast.dismiss(loadingToast);
@@ -323,6 +400,84 @@ export default function Assets() {
         onSave={handleSave}
         mode={modalMode}
       />
+
+      {/* Import Mode Dialog */}
+      <Dialog open={showImportModeDialog} onOpenChange={setShowImportModeDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Select Import Mode</DialogTitle>
+            <DialogDescription>
+              Choose how you want to handle the imported data
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-3">
+              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+                <input
+                  type="radio"
+                  name="importMode"
+                  value="insert"
+                  checked={importMode === 'insert'}
+                  onChange={(e) => setImportMode(e.target.value as any)}
+                  className="w-4 h-4 mt-1"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Insert Only</div>
+                  <div className="text-sm text-muted-foreground">
+                    Add all records as new assets (may fail on duplicates)
+                  </div>
+                </div>
+              </label>
+              
+              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+                <input
+                  type="radio"
+                  name="importMode"
+                  value="update"
+                  checked={importMode === 'update'}
+                  onChange={(e) => setImportMode(e.target.value as any)}
+                  className="w-4 h-4 mt-1"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Update Only</div>
+                  <div className="text-sm text-muted-foreground">
+                    Update existing assets only (skip new records)
+                  </div>
+                </div>
+              </label>
+              
+              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+                <input
+                  type="radio"
+                  name="importMode"
+                  value="upsert"
+                  checked={importMode === 'upsert'}
+                  onChange={(e) => setImportMode(e.target.value as any)}
+                  className="w-4 h-4 mt-1"
+                />
+                <div className="flex-1">
+                  <div className="font-medium">Insert & Update (Recommended)</div>
+                  <div className="text-sm text-muted-foreground">
+                    Update existing assets and insert new ones
+                  </div>
+                </div>
+              </label>
+            </div>
+            
+            <div className="text-xs text-muted-foreground p-3 bg-muted rounded-md">
+              <strong>Note:</strong> Assets are matched by Division, District, Upazila, Union, and Equipment Name
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowImportModeDialog(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleImportModeConfirm}>
+              Continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
