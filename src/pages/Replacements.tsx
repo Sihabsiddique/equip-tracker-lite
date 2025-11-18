@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,12 +10,45 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { mockAssets } from "@/data/mockAssets";
+import { supabase } from "@/integrations/supabase/client";
+import { Asset } from "@/types/asset";
+import { toast } from "sonner";
 
 export default function Replacements() {
-  const replacementAssets = mockAssets.filter(
-    (asset) => asset.replacementTimes > 0
-  );
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAssets();
+  }, []);
+
+  const fetchAssets = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('assets')
+        .select('*')
+        .gt('replacement_times', 0)
+        .order('replacement_date', { ascending: false });
+
+      if (error) throw error;
+      setAssets(data || []);
+    } catch (error) {
+      console.error('Error fetching replacement assets:', error);
+      toast.error('Failed to load replacement data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-muted-foreground">Loading replacements...</p>
+      </div>
+    );
+  }
+
+  const replacementAssets = assets;
 
   return (
     <div className="space-y-6">
@@ -54,20 +87,20 @@ export default function Replacements() {
                 <TableCell className="font-medium">{asset.name}</TableCell>
                 <TableCell>{asset.brand}</TableCell>
                 <TableCell>{asset.model}</TableCell>
-                <TableCell>{asset.replacementBrand || "N/A"}</TableCell>
-                <TableCell>{asset.replacementModel || "N/A"}</TableCell>
-                <TableCell className="text-right">{asset.replacementQty || 0}</TableCell>
+                <TableCell>{asset.replacement_brand || "N/A"}</TableCell>
+                <TableCell>{asset.replacement_model || "N/A"}</TableCell>
+                <TableCell className="text-right">{asset.replacement_qty || 0}</TableCell>
                 <TableCell>
-                  {asset.replacementDate
-                    ? new Date(asset.replacementDate).toLocaleDateString()
+                  {asset.replacement_date
+                    ? new Date(asset.replacement_date).toLocaleDateString()
                     : "N/A"}
                 </TableCell>
                 <TableCell>
                   <div className="max-w-xs truncate">
-                    {asset.reasonsOfReplacement || "N/A"}
+                    {asset.reasons_of_replacement || "N/A"}
                   </div>
                 </TableCell>
-                <TableCell>{asset.verifiedBy || "N/A"}</TableCell>
+                <TableCell>{asset.verified_by || "N/A"}</TableCell>
                 <TableCell>
                   <div className="max-w-xs truncate">{asset.remarks || "N/A"}</div>
                 </TableCell>
@@ -90,7 +123,7 @@ export default function Replacements() {
             Total Replacements
           </h3>
           <p className="text-3xl font-bold text-foreground">
-            {replacementAssets.reduce((sum, asset) => sum + asset.replacementTimes, 0)}
+            {replacementAssets.reduce((sum, asset) => sum + (asset.replacement_times || 0), 0)}
           </p>
         </div>
 

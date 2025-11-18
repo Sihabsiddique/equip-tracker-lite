@@ -1,11 +1,46 @@
+import { useState, useEffect } from "react";
 import { Package, CheckCircle2, RefreshCw } from "lucide-react";
 import { MetricCard } from "@/components/dashboard/MetricCard";
-import { mockAssets } from "@/data/mockAssets";
+import { supabase } from "@/integrations/supabase/client";
+import { Asset } from "@/types/asset";
+import { toast } from "sonner";
 
 export default function Dashboard() {
-  const totalAssets = mockAssets.length;
-  const activeAssets = mockAssets.filter(a => a.status === "Active").length;
-  const replacedAssets = mockAssets.filter(a => a.status === "Replaced").length;
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAssets();
+  }, []);
+
+  const fetchAssets = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('assets')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setAssets(data || []);
+    } catch (error) {
+      console.error('Error fetching assets:', error);
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-muted-foreground">Loading dashboard...</p>
+      </div>
+    );
+  }
+
+  const totalAssets = assets.length;
+  const activeAssets = assets.filter(a => a.status === "Active").length;
+  const replacedAssets = assets.filter(a => a.status === "Replaced").length;
 
   return (
     <div className="space-y-6">
@@ -42,17 +77,17 @@ export default function Dashboard() {
         <div className="rounded-lg border border-border bg-card p-6">
           <h3 className="text-lg font-semibold text-foreground mb-4">Recent Activity</h3>
           <div className="space-y-4">
-            {mockAssets.slice(0, 5).map((asset) => (
+            {assets.slice(0, 5).map((asset) => (
               <div key={asset.id} className="flex items-center gap-3 pb-3 border-b border-border last:border-0">
                 <div className="h-2 w-2 rounded-full bg-primary" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">{asset.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {asset.popLocation} • {asset.district}
+                    {asset.pop_location} • {asset.district}
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(asset.dateOfInstallation).toLocaleDateString()}
+                  {new Date(asset.date_of_installation).toLocaleDateString()}
                 </span>
               </div>
             ))}
@@ -63,7 +98,7 @@ export default function Dashboard() {
           <h3 className="text-lg font-semibold text-foreground mb-4">Equipment Distribution</h3>
           <div className="space-y-3">
             {Object.entries(
-              mockAssets.reduce((acc, asset) => {
+              assets.reduce((acc, asset) => {
                 acc[asset.name] = (acc[asset.name] || 0) + 1;
                 return acc;
               }, {} as Record<string, number>)
@@ -76,7 +111,7 @@ export default function Dashboard() {
                 <div className="h-2 rounded-full bg-secondary overflow-hidden">
                   <div
                     className="h-full bg-primary rounded-full transition-all"
-                    style={{ width: `${(count / mockAssets.length) * 100}%` }}
+                    style={{ width: `${assets.length > 0 ? (count / assets.length) * 100 : 0}%` }}
                   />
                 </div>
               </div>

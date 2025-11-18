@@ -1,7 +1,10 @@
+import { useState, useEffect } from "react";
 import { FileDown, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { mockAssets } from "@/data/mockAssets";
+import { supabase } from "@/integrations/supabase/client";
+import { Asset } from "@/types/asset";
+import { toast } from "sonner";
 import {
   Select,
   SelectContent,
@@ -11,15 +14,47 @@ import {
 } from "@/components/ui/select";
 
 export default function Reports() {
-  const totalValue = mockAssets.reduce((sum, asset) => sum + asset.qty, 0);
-  const averageAge = Math.floor(
-    mockAssets.reduce((sum, asset) => {
-      const installDate = new Date(asset.dateOfInstallation);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchAssets();
+  }, []);
+
+  const fetchAssets = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('assets')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setAssets(data || []);
+    } catch (error) {
+      console.error('Error fetching assets:', error);
+      toast.error('Failed to load report data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <p className="text-muted-foreground">Loading reports...</p>
+      </div>
+    );
+  }
+
+  const totalValue = assets.reduce((sum, asset) => sum + asset.qty, 0);
+  const averageAge = assets.length > 0 ? Math.floor(
+    assets.reduce((sum, asset) => {
+      const installDate = new Date(asset.date_of_installation);
       const now = new Date();
       const ageInYears = (now.getTime() - installDate.getTime()) / (1000 * 60 * 60 * 24 * 365);
       return sum + ageInYears;
-    }, 0) / mockAssets.length
-  );
+    }, 0) / assets.length
+  ) : 0;
 
   return (
     <div className="space-y-6">
@@ -71,7 +106,7 @@ export default function Reports() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {new Set(mockAssets.map((a) => a.popLocation)).size}
+              {new Set(assets.map((a) => a.pop_location)).size}
             </div>
           </CardContent>
         </Card>
@@ -84,7 +119,7 @@ export default function Reports() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {new Set(mockAssets.map((a) => a.name)).size}
+              {new Set(assets.map((a) => a.name)).size}
             </div>
           </CardContent>
         </Card>
@@ -98,7 +133,7 @@ export default function Reports() {
           <CardContent>
             <div className="space-y-3">
               {Object.entries(
-                mockAssets.reduce((acc, asset) => {
+                assets.reduce((acc, asset) => {
                   acc[asset.division] = (acc[asset.division] || 0) + 1;
                   return acc;
                 }, {} as Record<string, number>)
@@ -111,7 +146,7 @@ export default function Reports() {
                       <div className="w-32 h-2 rounded-full bg-secondary overflow-hidden">
                         <div
                           className="h-full bg-primary rounded-full transition-all"
-                          style={{ width: `${(count / mockAssets.length) * 100}%` }}
+                          style={{ width: `${assets.length > 0 ? (count / assets.length) * 100 : 0}%` }}
                         />
                       </div>
                       <span className="text-sm font-medium text-foreground w-8 text-right">
@@ -131,7 +166,7 @@ export default function Reports() {
           <CardContent>
             <div className="space-y-4">
               {Object.entries(
-                mockAssets.reduce((acc, asset) => {
+                assets.reduce((acc, asset) => {
                   acc[asset.status] = (acc[asset.status] || 0) + 1;
                   return acc;
                 }, {} as Record<string, number>)
@@ -140,13 +175,13 @@ export default function Reports() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-foreground">{status}</span>
                     <span className="text-sm font-medium text-foreground">
-                      {count} ({Math.round((count / mockAssets.length) * 100)}%)
+                      {count} ({assets.length > 0 ? Math.round((count / assets.length) * 100) : 0}%)
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-secondary overflow-hidden">
                     <div
                       className="h-full bg-primary rounded-full transition-all"
-                      style={{ width: `${(count / mockAssets.length) * 100}%` }}
+                      style={{ width: `${assets.length > 0 ? (count / assets.length) * 100 : 0}%` }}
                     />
                   </div>
                 </div>
@@ -162,9 +197,9 @@ export default function Reports() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {mockAssets
+            {assets
               .filter((asset) => {
-                const eolDate = new Date(asset.endOfLife);
+                const eolDate = new Date(asset.end_of_life);
                 const now = new Date();
                 const sixMonthsFromNow = new Date();
                 sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);
@@ -172,7 +207,7 @@ export default function Reports() {
               })
               .sort(
                 (a, b) =>
-                  new Date(a.endOfLife).getTime() - new Date(b.endOfLife).getTime()
+                  new Date(a.end_of_life).getTime() - new Date(b.end_of_life).getTime()
               )
               .slice(0, 5)
               .map((asset) => (
@@ -183,19 +218,19 @@ export default function Reports() {
                   <div>
                     <p className="font-medium text-foreground">{asset.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {asset.popLocation} • {asset.district}
+                      {asset.pop_location} • {asset.district}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-medium text-destructive">
-                      {new Date(asset.endOfLife).toLocaleDateString()}
+                      {new Date(asset.end_of_life).toLocaleDateString()}
                     </p>
                     <p className="text-xs text-muted-foreground">End of Life</p>
                   </div>
                 </div>
               ))}
-            {mockAssets.filter((asset) => {
-              const eolDate = new Date(asset.endOfLife);
+            {assets.filter((asset) => {
+              const eolDate = new Date(asset.end_of_life);
               const now = new Date();
               const sixMonthsFromNow = new Date();
               sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);

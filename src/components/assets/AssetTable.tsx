@@ -74,9 +74,13 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
                 <TableCell>{asset.union_name}</TableCell>
                 <TableCell>{asset.pop_location}</TableCell>
                 <TableCell className="font-medium">{asset.name}</TableCell>
-                <TableCell className="text-right">{asset.qty}</TableCell>
-                <TableCell>{new Date(asset.date_of_installation).toLocaleDateString()}</TableCell>
-                <TableCell>{new Date(asset.end_of_life).toLocaleDateString()}</TableCell>
+                <TableCell>{asset.qty}</TableCell>
+                <TableCell>
+                  {asset.date_of_installation ? new Date(asset.date_of_installation).toLocaleDateString() : 'N/A'}
+                </TableCell>
+                <TableCell>
+                  {asset.end_of_life ? new Date(asset.end_of_life).toLocaleDateString() : 'N/A'}
+                </TableCell>
                 <TableCell className="text-center">{asset.replacement_times || 0}</TableCell>
                 <TableCell>{getStatusBadge(asset.status)}</TableCell>
                 <TableCell>
