@@ -73,6 +73,15 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate required fields
+    if (!formData.division || !formData.district || !formData.upazila || 
+        !formData.union_name || !formData.pop_location || !formData.name || 
+        !formData.brand || !formData.model || !formData.date_of_installation || 
+        !formData.end_of_life) {
+      return; // Form validation will show errors
+    }
+    
     onSave(formData);
     onOpenChange(false);
   };

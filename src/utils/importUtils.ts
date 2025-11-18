@@ -57,7 +57,7 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             district: row['District']?.toString().trim(),
             upazila: row['Upazila']?.toString().trim(),
             union_name: row['Union']?.toString().trim(),
-            pop_location: row['PoP Location']?.toString().trim() || null,
+            pop_location: row['PoP Location']?.toString().trim() || 'N/A',
             name: equipmentName,
             brand: row['Brand']?.toString().trim(),
             model: row['Model']?.toString().trim(),
@@ -82,9 +82,14 @@ export function importFromExcel(file: File): Promise<ImportResult> {
           // Validate only the critical required fields
           if (!asset.division) errors.push(`Row ${rowNum}: Division is required`);
           if (!asset.district) errors.push(`Row ${rowNum}: District is required`);
+          if (!asset.upazila) errors.push(`Row ${rowNum}: Upazila is required`);
+          if (!asset.union_name) errors.push(`Row ${rowNum}: Union is required`);
+          if (!asset.pop_location) errors.push(`Row ${rowNum}: PoP Location is required`);
           if (!asset.name) errors.push(`Row ${rowNum}: Equipment Name is required`);
           if (!asset.brand) errors.push(`Row ${rowNum}: Brand is required`);
           if (!asset.model) errors.push(`Row ${rowNum}: Model is required`);
+          if (!asset.date_of_installation) errors.push(`Row ${rowNum}: Date of Installation is required`);
+          if (!asset.end_of_life) errors.push(`Row ${rowNum}: End of Life is required`);
 
           // Only add asset if there are no errors for this specific row
           if (errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {

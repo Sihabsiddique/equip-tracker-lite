@@ -159,24 +159,47 @@ export default function Assets() {
 
   const handleSave = async (assetData: Partial<Asset>) => {
     try {
+      // Clean up data - convert empty strings to null for optional fields
+      const cleanedData = {
+        ...assetData,
+        date_of_installation: assetData.date_of_installation || null,
+        end_of_life: assetData.end_of_life || null,
+        description: assetData.description || null,
+        core_input: assetData.core_input || null,
+        remarks: assetData.remarks || null,
+        replacement_brand: assetData.replacement_brand || null,
+        replacement_model: assetData.replacement_model || null,
+        replacement_description: assetData.replacement_description || null,
+        replacement_qty: assetData.replacement_qty || null,
+        replacement_date: assetData.replacement_date || null,
+        reasons_of_replacement: assetData.reasons_of_replacement || null,
+        verified_by: assetData.verified_by || null,
+      };
+
       if (modalMode === "create") {
         const { error } = await supabase
           .from('assets')
           .insert([{
-            ...assetData as any,
+            ...cleanedData as any,
             created_by: user?.id,
             replacement_times: 0,
           }]);
 
-        if (error) throw error;
+        if (error) {
+          console.error('Insert error:', error);
+          throw error;
+        }
         toast.success("Asset added successfully");
       } else if (modalMode === "edit" && selectedAsset) {
         const { error } = await supabase
           .from('assets')
-          .update(assetData)
+          .update(cleanedData)
           .eq('id', selectedAsset.id);
 
-        if (error) throw error;
+        if (error) {
+          console.error('Update error:', error);
+          throw error;
+        }
         toast.success("Asset updated successfully");
       }
 
@@ -227,11 +250,18 @@ export default function Assets() {
               ...asset as any,
               created_by: user?.id,
               replacement_times: asset.replacement_times || 0,
+              // Ensure dates are properly formatted or null
+              date_of_installation: asset.date_of_installation || null,
+              end_of_life: asset.end_of_life || null,
+              replacement_date: asset.replacement_date || null,
             }))
           )
           .select();
 
-        if (insertError) throw insertError;
+        if (insertError) {
+          console.error('Import insert error:', insertError);
+          throw insertError;
+        }
 
         successCount = insertedAssets?.length || 0;
         insertCount = successCount;
@@ -257,12 +287,18 @@ export default function Assets() {
                 id: undefined, // Remove id from update
                 created_by: undefined, // Don't update created_by
                 created_at: undefined, // Don't update created_at
+                // Ensure dates are properly formatted or null
+                date_of_installation: asset.date_of_installation || null,
+                end_of_life: asset.end_of_life || null,
+                replacement_date: asset.replacement_date || null,
               })
               .eq('id', existingAssets[0].id);
 
             if (!updateError) {
               updateCount++;
               successCount++;
+            } else {
+              console.error('Import update error:', updateError);
             }
           } else if (importMode === 'upsert') {
             // Asset doesn't exist and mode is upsert - insert it
@@ -272,11 +308,17 @@ export default function Assets() {
                 ...asset as any,
                 created_by: user?.id,
                 replacement_times: asset.replacement_times || 0,
+                // Ensure dates are properly formatted or null
+                date_of_installation: asset.date_of_installation || null,
+                end_of_life: asset.end_of_life || null,
+                replacement_date: asset.replacement_date || null,
               });
 
             if (!insertError) {
               insertCount++;
               successCount++;
+            } else {
+              console.error('Import upsert error:', insertError);
             }
           }
         }
@@ -290,7 +332,11 @@ export default function Assets() {
         ? `Successfully updated ${updateCount} assets`
         : `Successfully imported ${insertCount} new and updated ${updateCount} existing assets`;
 
-      toast.success(message);
+      if (successCount === 0) {
+        toast.warning("No assets were imported. Please check your file format and ensure all required fields are filled.");
+      } else {
+        toast.success(message);
+      }
       fetchAssets();
     } catch (error) {
       toast.dismiss(loadingToast);
