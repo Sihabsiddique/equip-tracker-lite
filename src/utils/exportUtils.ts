@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { Asset } from '@/types/asset';
 
 export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
@@ -73,7 +74,38 @@ export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
 }
 
 export function exportToExcel(assets: Asset[], filename: string = 'assets.xlsx') {
-  // For Excel export, we'll use CSV format with .xlsx extension
-  // In a real app, you'd want to use a library like xlsx or exceljs
-  exportToCSV(assets, filename);
+  // Convert assets to worksheet format
+  const worksheetData = assets.map((asset) => ({
+    'Division': asset.division,
+    'District': asset.district,
+    'Upazila': asset.upazila,
+    'Union': asset.union_name,
+    'PoP Location': asset.pop_location,
+    'Name': asset.name,
+    'Brand': asset.brand,
+    'Model': asset.model,
+    'Description': asset.description || '',
+    'Core Input': asset.core_input || '',
+    'Qty': asset.qty,
+    'Date of Installation': asset.date_of_installation,
+    'End of Life': asset.end_of_life,
+    'Type': asset.type,
+    'Status': asset.status,
+    'Replacement Brand': asset.replacement_brand || '',
+    'Replacement Model': asset.replacement_model || '',
+    'Replacement Qty': asset.replacement_qty || '',
+    'Replacement Date': asset.replacement_date || '',
+    'Replacement Times': asset.replacement_times || 0,
+    'Reasons': asset.reasons_of_replacement || '',
+    'Verified By': asset.verified_by || '',
+    'Remarks': asset.remarks || '',
+  }));
+
+  // Create a new workbook and worksheet
+  const worksheet = XLSX.utils.json_to_sheet(worksheetData);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
+
+  // Generate and download the Excel file
+  XLSX.writeFile(workbook, filename);
 }
