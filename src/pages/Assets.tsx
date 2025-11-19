@@ -159,6 +159,10 @@ export default function Assets() {
 
   const handleSave = async (assetData: Partial<Asset>) => {
     try {
+      // Log user authentication status
+      console.log('User ID:', user?.id);
+      console.log('Asset Data:', assetData);
+      
       // Clean up data - convert empty strings to null for optional fields
       const cleanedData = {
         ...assetData,
@@ -177,36 +181,54 @@ export default function Assets() {
       };
 
       if (modalMode === "create") {
-        const { error } = await supabase
+        console.log('Attempting to insert asset...');
+        const { data, error } = await supabase
           .from('assets')
           .insert([{
             ...cleanedData as any,
             created_by: user?.id,
             replacement_times: 0,
-          }]);
+          }])
+          .select();
 
         if (error) {
-          console.error('Insert error:', error);
+          console.error('Insert error details:', {
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+            code: error.code
+          });
           throw error;
         }
+        console.log('Insert successful:', data);
         toast.success("Asset added successfully");
       } else if (modalMode === "edit" && selectedAsset) {
-        const { error } = await supabase
+        console.log('Attempting to update asset...');
+        const { data, error } = await supabase
           .from('assets')
           .update(cleanedData)
-          .eq('id', selectedAsset.id);
+          .eq('id', selectedAsset.id)
+          .select();
 
         if (error) {
-          console.error('Update error:', error);
+          console.error('Update error details:', {
+            message: error.message,
+            details: error.details,
+            hint: error.hint,
+            code: error.code
+          });
           throw error;
         }
+        console.log('Update successful:', data);
         toast.success("Asset updated successfully");
       }
 
+      setModalOpen(false);
       fetchAssets();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error saving asset:', error);
-      toast.error("Failed to save asset");
+      const errorMessage = error?.message || "Failed to save asset";
+      toast.error(errorMessage);
       throw error;
     }
   };
