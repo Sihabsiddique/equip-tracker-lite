@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
 
 interface AssetFormModalProps {
   open: boolean;
@@ -78,12 +79,12 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
     if (!formData.division || !formData.district || !formData.upazila || 
         !formData.union_name || !formData.pop_location || !formData.name || 
         !formData.brand || !formData.model || !formData.date_of_installation || 
-        !formData.end_of_life) {
-      return; // Form validation will show errors
+        !formData.end_of_life || !formData.type) {
+      toast.error("Please fill in all required fields");
+      return;
     }
     
     onSave(formData);
-    onOpenChange(false);
   };
 
   const isReadOnly = mode === "view";
