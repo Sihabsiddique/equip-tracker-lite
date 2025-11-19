@@ -10,6 +10,8 @@ import { importFromExcel, downloadTemplate } from "@/utils/importUtils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserRole } from "@/hooks/useUserRole";
+import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -52,6 +54,7 @@ interface Asset {
 
 export default function Assets() {
   const { user } = useAuth();
+  const { role, isAdmin, isVerifier, isOperator } = useUserRole();
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -141,6 +144,11 @@ export default function Assets() {
   };
 
   const handleDelete = async (id: string) => {
+    if (!isAdmin) {
+      toast.error("Only admins can delete assets");
+      return;
+    }
+    
     try {
       const { error } = await supabase
         .from('assets')
@@ -380,11 +388,29 @@ export default function Assets() {
     );
   }
 
+  if (!isOperator) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center space-y-4">
+          <p className="text-muted-foreground">You don't have permission to access this page.</p>
+          <p className="text-sm text-muted-foreground">Please contact an administrator to assign you a role.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-foreground">Asset Management</h2>
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <h2 className="text-3xl font-bold text-foreground">Asset Management</h2>
+            {role && (
+              <Badge variant={role === 'admin' ? 'destructive' : role === 'verifier' ? 'default' : 'secondary'}>
+                {role.charAt(0).toUpperCase() + role.slice(1)}
+              </Badge>
+            )}
+          </div>
           <p className="text-muted-foreground">Manage your equipment inventory</p>
         </div>
         <div className="flex gap-2">
@@ -398,13 +424,15 @@ export default function Assets() {
             <FileSpreadsheet className="h-4 w-4 mr-2" />
             Download Template
           </Button>
-          <Button 
-            variant="outline" 
-            onClick={handleImportClick}
-          >
-            <Upload className="h-4 w-4 mr-2" />
-            Import Excel
-          </Button>
+          {isOperator && (
+            <Button 
+              variant="outline" 
+              onClick={handleImportClick}
+            >
+              <Upload className="h-4 w-4 mr-2" />
+              Import Excel
+            </Button>
+          )}
           <input
             ref={fileInputRef}
             type="file"
@@ -432,10 +460,12 @@ export default function Assets() {
             <FileDown className="h-4 w-4 mr-2" />
             Export Excel
           </Button>
-          <Button onClick={handleAddNew}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add New Asset
-          </Button>
+          {isOperator && (
+            <Button onClick={handleAddNew}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add New Asset
+            </Button>
+          )}
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eye, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useUserRole } from "@/hooks/useUserRole";
 
 interface AssetTableProps {
   assets: Asset[];
@@ -22,6 +23,7 @@ interface AssetTableProps {
 const ITEMS_PER_PAGE = 10;
 
 export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps) {
+  const { isAdmin, isVerifier } = useUserRole();
   const [currentPage, setCurrentPage] = useState(1);
   
   const totalPages = Math.ceil(assets.length / ITEMS_PER_PAGE);
@@ -92,20 +94,24 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEdit(asset)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDelete(asset.id)}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    {isVerifier && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onEdit(asset)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {isAdmin && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(asset.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
