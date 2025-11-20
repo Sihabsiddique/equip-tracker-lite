@@ -27,7 +27,7 @@ export default function Replacements() {
       const { data, error } = await supabase
         .from('assets')
         .select('*')
-        .not('replacement_date', 'is', null)
+        .eq('status', 'Replaced')
         .order('replacement_date', { ascending: false });
 
       if (error) throw error;
