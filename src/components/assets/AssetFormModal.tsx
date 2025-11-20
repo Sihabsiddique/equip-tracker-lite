@@ -272,11 +272,11 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Active">Active</SelectItem>
-                  <SelectItem value="Replaced">Replaced</SelectItem>
-                  <SelectItem value="Pending Replacement">Pending Replacement</SelectItem>
-                </SelectContent>
+            <SelectContent>
+              <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Replaced">Replaced</SelectItem>
+              <SelectItem value="Decommissioned">Decommissioned</SelectItem>
+            </SelectContent>
               </Select>
             </div>
           </div>
