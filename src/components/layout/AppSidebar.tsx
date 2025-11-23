@@ -1,4 +1,4 @@
-import { LayoutDashboard, Package, RefreshCw, FileText, Users } from "lucide-react";
+import { LayoutDashboard, Package, RefreshCw, FileText, Users, Shield } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import {
@@ -19,6 +19,7 @@ const menuItems = [
   { title: "Replacements", url: "/replacements", icon: RefreshCw },
   { title: "Reports", url: "/reports", icon: FileText },
   { title: "Users", url: "/users", icon: Users },
+  { title: "Audit Logs", url: "/audit-logs", icon: Shield },
 ];
 
 export function AppSidebar() {
