@@ -86,12 +86,9 @@ export function importFromExcel(file: File): Promise<ImportResult> {
           if (!asset.district) errors.push(`Row ${rowNum}: District is required`);
           if (!asset.upazila) errors.push(`Row ${rowNum}: Upazila is required`);
           if (!asset.union_name) errors.push(`Row ${rowNum}: Union is required`);
-          if (!asset.pop_location) errors.push(`Row ${rowNum}: PoP Location is required`);
           if (!asset.name) errors.push(`Row ${rowNum}: Equipment Name is required`);
           if (!asset.brand) errors.push(`Row ${rowNum}: Brand is required`);
           if (!asset.model) errors.push(`Row ${rowNum}: Model is required`);
-          if (!asset.date_of_installation) errors.push(`Row ${rowNum}: Date of Installation is required`);
-          if (!asset.end_of_life) errors.push(`Row ${rowNum}: End of Life is required`);
 
           // Only add asset if there are no errors for this specific row
           if (errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {
@@ -153,7 +150,36 @@ export function downloadTemplate() {
     'Remarks',
   ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+  // Add sample row to help users understand the format
+  const sampleRow = [
+    '1',
+    'Dhaka',
+    'Dhaka',
+    'Savar',
+    'Ashulia',
+    'Main Office',
+    'John Doe',
+    '+8801712345678',
+    'Cisco Router 2960',
+    'Cisco',
+    'C2960-24TT-L',
+    '24-port switch',
+    'Fiber Core 1',
+    '1',
+    '2024-01-01',
+    '2029-01-01',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '0',
+    '',
+    '',
+    '',
+  ];
+
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
   XLSX.writeFile(workbook, 'Equipment_Inventory_Template.xlsx');
