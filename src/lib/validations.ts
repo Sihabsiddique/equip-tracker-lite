@@ -122,6 +122,21 @@ export const assetSchema = z.object({
     .max(100, 'Verified by must be less than 100 characters')
     .optional()
     .nullable(),
+  replacement_times: z.number()
+    .int('Replacement times must be a whole number')
+    .nonnegative('Replacement times cannot be negative')
+    .optional()
+    .nullable(),
+  union_nttn_person_name: z.string()
+    .trim()
+    .max(100, 'Union NTTN Person Name must be less than 100 characters')
+    .optional()
+    .nullable(),
+  union_nttn_contact_number: z.string()
+    .trim()
+    .max(20, 'Union NTTN Contact Number must be less than 20 characters')
+    .optional()
+    .nullable(),
 }).refine((data) => {
   // Validate that end_of_life is after date_of_installation
   if (data.date_of_installation && data.end_of_life) {
