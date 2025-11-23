@@ -23,6 +23,8 @@ interface UserWithRole extends Profile {
 export default function Users() {
   const [users, setUsers] = useState<UserWithRole[]>([]);
   const [loading, setLoading] = useState(true);
+  // Client-side check for UX only - actual security enforced by RLS policies
+  // RLS policies on user_roles and profiles tables prevent unauthorized access
   const { isAdmin } = useUserRole();
 
   useEffect(() => {

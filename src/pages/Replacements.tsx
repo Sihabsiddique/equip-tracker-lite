@@ -35,7 +35,9 @@ export default function Replacements() {
       if (error) throw error;
       setAssets(data || []);
     } catch (error) {
-      console.error('Error fetching replacement assets:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error fetching replacement assets:', error);
+      }
       toast.error('Failed to load replacement data');
     } finally {
       setLoading(false);
