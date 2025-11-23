@@ -57,6 +57,8 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
               <TableHead>Upazila</TableHead>
               <TableHead>Union</TableHead>
               <TableHead>POP Location</TableHead>
+              <TableHead>NTTN Person</TableHead>
+              <TableHead>Contact Number</TableHead>
               <TableHead>Equipment</TableHead>
               <TableHead className="text-right">Qty</TableHead>
               <TableHead>Installation</TableHead>
@@ -75,6 +77,8 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
                 <TableCell>{asset.upazila}</TableCell>
                 <TableCell>{asset.union_name}</TableCell>
                 <TableCell>{asset.pop_location}</TableCell>
+                <TableCell>{asset.union_nttn_person_name || '-'}</TableCell>
+                <TableCell>{asset.union_nttn_contact_number || '-'}</TableCell>
                 <TableCell className="font-medium">{asset.name}</TableCell>
                 <TableCell>{asset.qty}</TableCell>
                 <TableCell>
