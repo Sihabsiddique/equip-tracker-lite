@@ -48,7 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     
     if (error) {
-      toast.error(error.message);
+      // Generic error message to prevent email enumeration and account reconnaissance
+      toast.error('Invalid email or password');
+      if (import.meta.env.DEV) {
+        console.error('Sign in error:', error.message);
+      }
     } else {
       toast.success('Signed in successfully');
       navigate('/');
@@ -72,7 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     
     if (error) {
-      toast.error(error.message);
+      // Generic error message to prevent account enumeration
+      toast.error('Unable to create account. Please try again or contact support.');
+      if (import.meta.env.DEV) {
+        console.error('Sign up error:', error.message);
+      }
     } else {
       toast.success('Account created successfully');
       navigate('/');

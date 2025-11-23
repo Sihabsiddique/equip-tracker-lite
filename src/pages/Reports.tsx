@@ -31,7 +31,9 @@ export default function Reports() {
       if (error) throw error;
       setAssets(data || []);
     } catch (error) {
-      console.error('Error fetching assets:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error fetching assets:', error);
+      }
       toast.error('Failed to load report data');
     } finally {
       setLoading(false);

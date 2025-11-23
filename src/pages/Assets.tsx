@@ -108,7 +108,9 @@ export default function Assets() {
 
       setAssets(data || []);
     } catch (error) {
-      console.error('Error fetching assets:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error fetching assets:', error);
+      }
       toast.error('Failed to load assets');
     } finally {
       setLoading(false);
@@ -229,7 +231,9 @@ export default function Assets() {
       fetchAssets();
     } catch (error: any) {
       if (error?.message !== 'Validation failed') {
-        console.error('Error saving asset:', error);
+        if (import.meta.env.DEV) {
+          console.error('Error saving asset:', error);
+        }
         const errorMessage = error?.message || "Failed to save asset";
         toast.error(errorMessage);
       }
@@ -269,7 +273,9 @@ export default function Assets() {
       setShowImportPreview(true);
     } catch (error) {
       toast.dismiss(loadingToast);
-      console.error('Error processing file:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error processing file:', error);
+      }
       toast.error("Failed to process file");
     }
 
@@ -306,7 +312,9 @@ export default function Assets() {
           .select();
 
         if (insertError) {
-          console.error('Import insert error:', insertError);
+          if (import.meta.env.DEV) {
+            console.error('Import insert error:', insertError);
+          }
           throw insertError;
         }
 
@@ -345,7 +353,9 @@ export default function Assets() {
               updateCount++;
               successCount++;
             } else {
-              console.error('Import update error:', updateError);
+              if (import.meta.env.DEV) {
+                console.error('Import update error:', updateError);
+              }
             }
           } else if (importMode === 'upsert') {
             // Asset doesn't exist and mode is upsert - insert it
@@ -365,7 +375,9 @@ export default function Assets() {
               insertCount++;
               successCount++;
             } else {
-              console.error('Import upsert error:', insertError);
+              if (import.meta.env.DEV) {
+                console.error('Import upsert error:', insertError);
+              }
             }
           }
         }
@@ -387,7 +399,9 @@ export default function Assets() {
       fetchAssets();
     } catch (error) {
       toast.dismiss(loadingToast);
-      console.error('Error importing assets:', error);
+      if (import.meta.env.DEV) {
+        console.error('Error importing assets:', error);
+      }
       toast.error("Failed to import assets");
     }
   };

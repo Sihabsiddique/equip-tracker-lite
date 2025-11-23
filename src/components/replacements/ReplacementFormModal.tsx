@@ -64,7 +64,9 @@ export default function ReplacementFormModal({
       if (error) throw error;
       setActiveAssets(data || []);
     } catch (error) {
-      console.error("Error fetching active assets:", error);
+      if (import.meta.env.DEV) {
+        console.error("Error fetching active assets:", error);
+      }
       toast.error("Failed to load active assets");
     } finally {
       setFetchingAssets(false);
@@ -97,7 +99,9 @@ export default function ReplacementFormModal({
       onSuccess();
       handleClose();
     } catch (error) {
-      console.error("Error recording replacement:", error);
+      if (import.meta.env.DEV) {
+        console.error("Error recording replacement:", error);
+      }
       toast.error("Failed to record replacement");
     } finally {
       setLoading(false);
