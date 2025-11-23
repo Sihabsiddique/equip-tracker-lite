@@ -5,6 +5,8 @@ export interface Asset {
   upazila: string;
   union_name: string;
   pop_location: string;
+  union_nttn_person_name?: string | null;
+  union_nttn_contact_number?: string | null;
   name: string;
   brand: string;
   model: string;

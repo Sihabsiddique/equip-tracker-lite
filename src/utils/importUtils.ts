@@ -58,6 +58,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             upazila: row['Upazila']?.toString().trim(),
             union_name: row['Union']?.toString().trim(),
             pop_location: row['PoP Location']?.toString().trim() || 'N/A',
+            union_nttn_person_name: row['Union NTTN Person Name']?.toString().trim() || null,
+            union_nttn_contact_number: row['Union NTTN Contact Number']?.toString().trim() || null,
             name: equipmentName,
             brand: row['Brand']?.toString().trim(),
             model: row['Model']?.toString().trim(),
@@ -130,6 +132,8 @@ export function downloadTemplate() {
     'Upazila',
     'Union',
     'PoP Location',
+    'Union NTTN Person Name',
+    'Union NTTN Contact Number',
     'Name', // Equipment Name
     'Brand', // Equipment Brand
     'Model', // Equipment Model

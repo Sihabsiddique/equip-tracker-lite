@@ -36,6 +36,8 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
     upazila: "",
     union_name: "",
     pop_location: "",
+    union_nttn_person_name: "",
+    union_nttn_contact_number: "",
     name: "",
     brand: "",
     model: "",
@@ -58,6 +60,8 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
         upazila: "",
         union_name: "",
         pop_location: "",
+        union_nttn_person_name: "",
+        union_nttn_contact_number: "",
         name: "",
         brand: "",
         model: "",
@@ -158,6 +162,27 @@ export function AssetFormModal({ open, onOpenChange, asset, onSave, mode }: Asse
                 value={formData.pop_location || ""}
                 onChange={(e) => setFormData({ ...formData, pop_location: e.target.value })}
                 required
+                disabled={isReadOnly}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="union_nttn_person_name">Union NTTN Person Name</Label>
+              <Input
+                id="union_nttn_person_name"
+                value={formData.union_nttn_person_name || ""}
+                onChange={(e) => setFormData({ ...formData, union_nttn_person_name: e.target.value })}
+                disabled={isReadOnly}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="union_nttn_contact_number">Union NTTN Contact Number</Label>
+              <Input
+                id="union_nttn_contact_number"
+                value={formData.union_nttn_contact_number || ""}
+                onChange={(e) => setFormData({ ...formData, union_nttn_contact_number: e.target.value })}
+                placeholder="+880XXXXXXXXXX"
                 disabled={isReadOnly}
               />
             </div>

@@ -41,6 +41,8 @@ export type Database = {
           status: string
           type: string
           union_name: string
+          union_nttn_contact_number: string | null
+          union_nttn_person_name: string | null
           upazila: string
           updated_at: string
           verified_by: string | null
@@ -71,6 +73,8 @@ export type Database = {
           status?: string
           type: string
           union_name: string
+          union_nttn_contact_number?: string | null
+          union_nttn_person_name?: string | null
           upazila: string
           updated_at?: string
           verified_by?: string | null
@@ -101,6 +105,8 @@ export type Database = {
           status?: string
           type?: string
           union_name?: string
+          union_nttn_contact_number?: string | null
+          union_nttn_person_name?: string | null
           upazila?: string
           updated_at?: string
           verified_by?: string | null
