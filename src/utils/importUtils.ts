@@ -9,6 +9,60 @@ export interface ImportResult {
 
 export type ImportMode = 'insert' | 'update' | 'upsert';
 
+// Helper function to parse ordinal numbers (1st, 2nd, 3rd, etc.) to integers
+function parseOrdinalToNumber(value: any): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  
+  const str = value.toString().trim();
+  
+  // If it's already a number, return it
+  if (!isNaN(Number(str))) {
+    return parseInt(str);
+  }
+  
+  // Match ordinal patterns like 1st, 2nd, 3rd, 4th, etc.
+  const ordinalMatch = str.match(/^(\d+)(st|nd|rd|th)$/i);
+  if (ordinalMatch) {
+    return parseInt(ordinalMatch[1]);
+  }
+  
+  return null;
+}
+
+// Helper function to validate and parse dates
+function parseDateValue(value: any): string | null {
+  if (!value) return null;
+  
+  const str = value.toString().trim();
+  
+  // Check if it's a valid date format (YYYY-MM-DD or similar)
+  // Accept formats like 2024-01-01, 1/4/29, etc.
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  const slashDatePattern = /^\d{1,2}\/\d{1,2}\/\d{2,4}$/;
+  
+  if (datePattern.test(str)) {
+    return str; // Already in YYYY-MM-DD format
+  }
+  
+  if (slashDatePattern.test(str)) {
+    // Convert M/D/YY or M/D/YYYY to YYYY-MM-DD
+    const parts = str.split('/');
+    let month = parts[0].padStart(2, '0');
+    let day = parts[1].padStart(2, '0');
+    let year = parts[2];
+    
+    // Handle 2-digit years
+    if (year.length === 2) {
+      year = '20' + year;
+    }
+    
+    return `${year}-${month}-${day}`;
+  }
+  
+  // If it looks like an ordinal or other invalid format, return null
+  return null;
+}
+
 export function importFromExcel(file: File): Promise<ImportResult> {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -66,8 +120,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             description: row['Description']?.toString().trim() || null,
             core_input: row['Core Input']?.toString().trim() || null,
             qty: row['Qty'] ? parseInt(row['Qty']) : 1,
-            date_of_installation: row['Date of Installation']?.toString().trim() || null,
-            end_of_life: row['End of life']?.toString().trim() || null,
+            date_of_installation: parseDateValue(row['Date of Installation']),
+            end_of_life: parseDateValue(row['End of life']),
             type: deriveType(equipmentName),
             status: 'Active',
             remarks: row['Remarks']?.toString().trim() || null,
@@ -75,8 +129,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             replacement_model: row['Model.1']?.toString().trim() || null,
             replacement_description: row['Description.1']?.toString().trim() || null,
             replacement_qty: row['Qty.1'] ? parseInt(row['Qty.1']) : null,
-            replacement_date: row['Replacement Date']?.toString().trim() || null,
-            replacement_times: row['Replacement Times']?.toString().trim() ? parseInt(row['Replacement Times']) : 0,
+            replacement_date: parseDateValue(row['Replacement Date']),
+            replacement_times: parseOrdinalToNumber(row['Replacement Times']) || 0,
             reasons_of_replacement: row['Reasons of Replacement']?.toString().trim() || null,
             verified_by: row['Verifyed by CA/IE']?.toString().trim() || null,
           };
