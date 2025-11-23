@@ -12,6 +12,7 @@ import Assets from "./pages/Assets";
 import Replacements from "./pages/Replacements";
 import Reports from "./pages/Reports";
 import Users from "./pages/Users";
+import AuditLogs from "./pages/AuditLogs";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
@@ -60,6 +61,7 @@ const App = () => (
                             <Route path="/replacements" element={<Replacements />} />
                             <Route path="/reports" element={<Reports />} />
                             <Route path="/users" element={<Users />} />
+                            <Route path="/audit-logs" element={<AuditLogs />} />
                             <Route path="*" element={<NotFound />} />
                           </Routes>
                         </main>

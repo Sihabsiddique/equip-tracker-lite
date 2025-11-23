@@ -320,6 +320,16 @@ export default function Assets() {
 
         successCount = insertedAssets?.length || 0;
         insertCount = successCount;
+        
+        // Log bulk insert operation
+        if (successCount > 0) {
+          await supabase.rpc('log_bulk_operation', {
+            p_action_type: 'bulk_import_insert',
+            p_table_name: 'assets',
+            p_count: successCount,
+            p_metadata: { mode: 'insert' }
+          });
+        }
       } else if (importMode === 'update' || importMode === 'upsert') {
         // Process each asset individually for update/upsert
         for (const asset of previewData) {
@@ -380,6 +390,20 @@ export default function Assets() {
               }
             }
           }
+        }
+        
+        // Log bulk update/upsert operation
+        if (successCount > 0) {
+          await supabase.rpc('log_bulk_operation', {
+            p_action_type: importMode === 'update' ? 'bulk_import_update' : 'bulk_import_upsert',
+            p_table_name: 'assets',
+            p_count: successCount,
+            p_metadata: { 
+              mode: importMode,
+              inserted: insertCount,
+              updated: updateCount
+            }
+          });
         }
       }
 
