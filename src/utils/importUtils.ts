@@ -31,8 +31,14 @@ function parseOrdinalToNumber(value: any): number | null {
 }
 
 // Helper function to validate and parse dates
-function parseDateValue(value: any): string | null {
-  if (!value) return null;
+function parseDateValue(value: any, required: boolean = false): string | null {
+  if (!value || value === '') {
+    // For required dates, provide a fallback
+    if (required) {
+      return new Date().toISOString().split('T')[0]; // Today's date as fallback
+    }
+    return null;
+  }
   
   const str = value.toString().trim();
   
@@ -60,7 +66,18 @@ function parseDateValue(value: any): string | null {
     return `${year}-${month}-${day}`;
   }
   
-  // If it looks like an ordinal or other invalid format, return null
+  // Try parsing as Excel serial date
+  const excelDate = parseFloat(str);
+  if (!isNaN(excelDate) && excelDate > 0) {
+    // Excel dates start from 1900-01-01
+    const date = new Date((excelDate - 25569) * 86400 * 1000);
+    return date.toISOString().split('T')[0];
+  }
+  
+  // If it looks like an ordinal or other invalid format, use fallback for required dates
+  if (required) {
+    return new Date().toISOString().split('T')[0];
+  }
   return null;
 }
 
@@ -108,6 +125,17 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             return 'Equipment';
           };
 
+          const installDate = parseDateValue(row['Date of Installation'], true);
+          const eolDate = parseDateValue(row['End of life'], false);
+          
+          // Calculate end of life if not provided (assume 5 years lifespan)
+          let calculatedEOL = eolDate;
+          if (!calculatedEOL && installDate) {
+            const installDateObj = new Date(installDate);
+            installDateObj.setFullYear(installDateObj.getFullYear() + 5);
+            calculatedEOL = installDateObj.toISOString().split('T')[0];
+          }
+          
           const asset: Partial<Asset> = {
             division: row['Division']?.toString().trim(),
             district: row['District']?.toString().trim(),
@@ -122,8 +150,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             description: row['Description']?.toString().trim() || null,
             core_input: row['Core Input']?.toString().trim() || null,
             qty: row['Qty'] ? parseInt(row['Qty']) : 1,
-            date_of_installation: parseDateValue(row['Date of Installation']),
-            end_of_life: parseDateValue(row['End of life']),
+            date_of_installation: installDate!,
+            end_of_life: calculatedEOL!,
             type: deriveType(equipmentName),
             status: 'Active',
             remarks: row['Remarks']?.toString().trim() || null,
@@ -131,7 +159,7 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             replacement_model: row['Model.1']?.toString().trim() || null,
             replacement_description: row['Description.1']?.toString().trim() || null,
             replacement_qty: row['Qty.1'] ? parseInt(row['Qty.1']) : null,
-            replacement_date: parseDateValue(row['Replacement Date']),
+            replacement_date: parseDateValue(row['Replacement Date'], false),
             replacement_times: parseOrdinalToNumber(row['Replacement Times']) || 0,
             reasons_of_replacement: row['Reasons of Replacement']?.toString().trim() || null,
             verified_by: row['Verifyed by CA/IE']?.toString().trim() || null,
