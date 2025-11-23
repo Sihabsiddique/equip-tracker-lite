@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Badge } from "@/components/ui/badge";
+import { assetSchema } from "@/lib/validations";
 import {
   Dialog,
   DialogContent,
@@ -170,29 +171,38 @@ export default function Assets() {
 
   const handleSave = async (assetData: Partial<Asset>) => {
     try {
-      // Log user authentication status
-      console.log('User ID:', user?.id);
-      console.log('Asset Data:', assetData);
+      // Validate data using zod schema
+      const validation = assetSchema.safeParse(assetData);
+      
+      if (!validation.success) {
+        const errors = validation.error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+        toast.error('Validation failed', {
+          description: errors,
+        });
+        throw new Error('Validation failed');
+      }
+
+      // Use validated data
+      const validatedData = validation.data;
       
       // Clean up data - convert empty strings to null for optional fields
       const cleanedData = {
-        ...assetData,
-        date_of_installation: assetData.date_of_installation || null,
-        end_of_life: assetData.end_of_life || null,
-        description: assetData.description || null,
-        core_input: assetData.core_input || null,
-        remarks: assetData.remarks || null,
-        replacement_brand: assetData.replacement_brand || null,
-        replacement_model: assetData.replacement_model || null,
-        replacement_description: assetData.replacement_description || null,
-        replacement_qty: assetData.replacement_qty || null,
-        replacement_date: assetData.replacement_date || null,
-        reasons_of_replacement: assetData.reasons_of_replacement || null,
-        verified_by: assetData.verified_by || null,
+        ...validatedData,
+        date_of_installation: validatedData.date_of_installation || null,
+        end_of_life: validatedData.end_of_life || null,
+        description: validatedData.description || null,
+        core_input: validatedData.core_input || null,
+        remarks: validatedData.remarks || null,
+        replacement_brand: validatedData.replacement_brand || null,
+        replacement_model: validatedData.replacement_model || null,
+        replacement_description: validatedData.replacement_description || null,
+        replacement_qty: validatedData.replacement_qty || null,
+        replacement_date: validatedData.replacement_date || null,
+        reasons_of_replacement: validatedData.reasons_of_replacement || null,
+        verified_by: validatedData.verified_by || null,
       };
 
       if (modalMode === "create") {
-        console.log('Attempting to insert asset...');
         const { data, error } = await supabase
           .from('assets')
           .insert([{
@@ -202,44 +212,27 @@ export default function Assets() {
           }])
           .select();
 
-        if (error) {
-          console.error('Insert error details:', {
-            message: error.message,
-            details: error.details,
-            hint: error.hint,
-            code: error.code
-          });
-          throw error;
-        }
-        console.log('Insert successful:', data);
+        if (error) throw error;
         toast.success("Asset added successfully");
       } else if (modalMode === "edit" && selectedAsset) {
-        console.log('Attempting to update asset...');
         const { data, error } = await supabase
           .from('assets')
           .update(cleanedData)
           .eq('id', selectedAsset.id)
           .select();
 
-        if (error) {
-          console.error('Update error details:', {
-            message: error.message,
-            details: error.details,
-            hint: error.hint,
-            code: error.code
-          });
-          throw error;
-        }
-        console.log('Update successful:', data);
+        if (error) throw error;
         toast.success("Asset updated successfully");
       }
 
       setModalOpen(false);
       fetchAssets();
     } catch (error: any) {
-      console.error('Error saving asset:', error);
-      const errorMessage = error?.message || "Failed to save asset";
-      toast.error(errorMessage);
+      if (error?.message !== 'Validation failed') {
+        console.error('Error saving asset:', error);
+        const errorMessage = error?.message || "Failed to save asset";
+        toast.error(errorMessage);
+      }
       throw error;
     }
   };

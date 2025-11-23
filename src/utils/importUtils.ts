@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { Asset } from '@/types/asset';
+import { assetSchema } from '@/lib/validations';
 
 export interface ImportResult {
   success: boolean;
@@ -76,6 +77,7 @@ export function importFromExcel(file: File): Promise<ImportResult> {
         const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
         const errors: string[] = [];
+        const validationErrors: string[] = [];
         const assets: Partial<Asset>[] = [];
 
         jsonData.forEach((row: any, index: number) => {
@@ -135,23 +137,21 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             verified_by: row['Verifyed by CA/IE']?.toString().trim() || null,
           };
 
-          // Validate only the critical required fields
-          if (!asset.division) errors.push(`Row ${rowNum}: Division is required`);
-          if (!asset.district) errors.push(`Row ${rowNum}: District is required`);
-          if (!asset.upazila) errors.push(`Row ${rowNum}: Upazila is required`);
-          if (!asset.union_name) errors.push(`Row ${rowNum}: Union is required`);
-          if (!asset.name) errors.push(`Row ${rowNum}: Equipment Name is required`);
-          if (!asset.brand) errors.push(`Row ${rowNum}: Brand is required`);
-          if (!asset.model) errors.push(`Row ${rowNum}: Model is required`);
-
-          // Only add asset if there are no errors for this specific row
-          if (errors.filter(e => e.startsWith(`Row ${rowNum}:`)).length === 0) {
-            assets.push(asset);
+          // Validate using zod schema
+          const validation = assetSchema.safeParse(asset);
+          
+          if (!validation.success) {
+            const rowErrors = validation.error.errors.map(e => `${e.path.join('.')}: ${e.message}`);
+            validationErrors.push(`Row ${rowNum}: ${rowErrors.join(', ')}`);
+          } else {
+            assets.push(validation.data);
           }
         });
 
-        if (errors.length > 0) {
-          resolve({ success: false, errors });
+        const allErrors = [...errors, ...validationErrors];
+        
+        if (allErrors.length > 0) {
+          resolve({ success: false, errors: allErrors });
         } else {
           resolve({ success: true, data: assets });
         }
