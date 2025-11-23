@@ -13,10 +13,12 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { Asset } from "@/types/asset";
 import { toast } from "sonner";
+import ReplacementFormModal from "@/components/replacements/ReplacementFormModal";
 
 export default function Replacements() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     fetchAssets();
@@ -57,7 +59,7 @@ export default function Replacements() {
           <h2 className="text-3xl font-bold text-foreground">Replacement Management</h2>
           <p className="text-muted-foreground">Track and manage equipment replacements</p>
         </div>
-        <Button>
+        <Button onClick={() => setIsModalOpen(true)}>
           <Plus className="h-4 w-4 mr-2" />
           Record Replacement
         </Button>
@@ -143,6 +145,12 @@ export default function Replacements() {
           </p>
         </div>
       </div>
+
+      <ReplacementFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={fetchAssets}
+      />
     </div>
   );
 }
