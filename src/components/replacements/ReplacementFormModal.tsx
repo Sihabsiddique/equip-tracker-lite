@@ -35,6 +35,7 @@ export default function ReplacementFormModal({
   const [activeAssets, setActiveAssets] = useState<Asset[]>([]);
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fetchingAssets, setFetchingAssets] = useState(false);
   const [formData, setFormData] = useState({
     replacement_brand: "",
     replacement_model: "",
@@ -52,6 +53,7 @@ export default function ReplacementFormModal({
   }, [isOpen]);
 
   const fetchActiveAssets = async () => {
+    setFetchingAssets(true);
     try {
       const { data, error } = await supabase
         .from("assets")
@@ -64,6 +66,8 @@ export default function ReplacementFormModal({
     } catch (error) {
       console.error("Error fetching active assets:", error);
       toast.error("Failed to load active assets");
+    } finally {
+      setFetchingAssets(false);
     }
   };
 
@@ -125,10 +129,19 @@ export default function ReplacementFormModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="asset">Select Asset to Replace *</Label>
-            <Select value={selectedAssetId} onValueChange={setSelectedAssetId}>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="asset">Select Asset to Replace *</Label>
+              {fetchingAssets ? (
+                <span className="text-sm text-muted-foreground">Loading assets...</span>
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  {activeAssets.length} active {activeAssets.length === 1 ? 'asset' : 'assets'}
+                </span>
+              )}
+            </div>
+            <Select value={selectedAssetId} onValueChange={setSelectedAssetId} disabled={fetchingAssets}>
               <SelectTrigger>
-                <SelectValue placeholder="Choose an active asset" />
+                <SelectValue placeholder={fetchingAssets ? "Loading..." : "Choose an active asset"} />
               </SelectTrigger>
               <SelectContent className="bg-popover z-50">
                 {activeAssets.map((asset) => (
