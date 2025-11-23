@@ -5,6 +5,7 @@ import { AssetTable } from "@/components/assets/AssetTable";
 import { AssetFilters } from "@/components/assets/AssetFilters";
 import { AssetFormModal } from "@/components/assets/AssetFormModal";
 import { EOLAlert } from "@/components/assets/EOLAlert";
+import { ImportPreviewDialog } from "@/components/assets/ImportPreviewDialog";
 import { exportToCSV, exportToExcel } from "@/utils/exportUtils";
 import { importFromExcel, downloadTemplate } from "@/utils/importUtils";
 import { toast } from "sonner";
@@ -67,6 +68,8 @@ export default function Assets() {
   const [modalMode, setModalMode] = useState<"create" | "edit" | "view">("create");
   const [importMode, setImportMode] = useState<'insert' | 'update' | 'upsert'>('insert');
   const [showImportModeDialog, setShowImportModeDialog] = useState(false);
+  const [showImportPreview, setShowImportPreview] = useState(false);
+  const [previewData, setPreviewData] = useState<Partial<Asset>[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -254,7 +257,7 @@ export default function Assets() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const loadingToast = toast.loading("Importing assets...");
+    const loadingToast = toast.loading("Processing file...");
 
     try {
       const result = await importFromExcel(file);
@@ -267,6 +270,27 @@ export default function Assets() {
         return;
       }
 
+      // Show preview dialog instead of importing directly
+      toast.dismiss(loadingToast);
+      setPreviewData(result.data);
+      setShowImportPreview(true);
+    } catch (error) {
+      toast.dismiss(loadingToast);
+      console.error('Error processing file:', error);
+      toast.error("Failed to process file");
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    setShowImportPreview(false);
+    const loadingToast = toast.loading("Importing assets...");
+
+    try {
       let successCount = 0;
       let updateCount = 0;
       let insertCount = 0;
@@ -276,7 +300,7 @@ export default function Assets() {
         const { data: insertedAssets, error: insertError } = await supabase
           .from('assets')
           .insert(
-            result.data.map((asset) => ({
+            previewData.map((asset) => ({
               ...asset as any,
               created_by: user?.id,
               replacement_times: asset.replacement_times || 0,
@@ -297,7 +321,7 @@ export default function Assets() {
         insertCount = successCount;
       } else if (importMode === 'update' || importMode === 'upsert') {
         // Process each asset individually for update/upsert
-        for (const asset of result.data) {
+        for (const asset of previewData) {
           // Find existing asset based on unique fields
           const { data: existingAssets } = await supabase
             .from('assets')
@@ -372,11 +396,6 @@ export default function Assets() {
       toast.dismiss(loadingToast);
       console.error('Error importing assets:', error);
       toast.error("Failed to import assets");
-    }
-
-    // Reset file input
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
     }
   };
 
@@ -576,6 +595,15 @@ export default function Assets() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Import Preview Dialog */}
+      <ImportPreviewDialog
+        open={showImportPreview}
+        onOpenChange={setShowImportPreview}
+        previewData={previewData}
+        onConfirm={handleConfirmImport}
+        importMode={importMode}
+      />
     </div>
   );
 }
