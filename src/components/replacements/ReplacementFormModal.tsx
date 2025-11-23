@@ -130,7 +130,7 @@ export default function ReplacementFormModal({
               <SelectTrigger>
                 <SelectValue placeholder="Choose an active asset" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-popover z-50">
                 {activeAssets.map((asset) => (
                   <SelectItem key={asset.id} value={asset.id}>
                     {asset.name} - {asset.brand} {asset.model} ({asset.division})
