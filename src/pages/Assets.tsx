@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, FileDown, Upload, FileSpreadsheet } from "lucide-react";
+import { Plus, FileDown, Upload, FileSpreadsheet, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AssetTable } from "@/components/assets/AssetTable";
 import { AssetFilters } from "@/components/assets/AssetFilters";
@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface Asset {
   id: string;
@@ -79,6 +80,8 @@ export default function Assets() {
   const [importTotal, setImportTotal] = useState(0);
   const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
 
   useEffect(() => {
     fetchAssets();
@@ -175,6 +178,46 @@ export default function Assets() {
     } catch (error) {
       console.error('Error deleting asset:', error);
       toast.error("Failed to delete asset");
+    }
+  };
+
+  const handleBulkDeleteClick = (ids: string[]) => {
+    setShowBulkDeleteDialog(true);
+  };
+
+  const handleBulkDeleteConfirm = async () => {
+    if (!isAdmin) {
+      toast.error("Only admins can delete assets");
+      return;
+    }
+    
+    const loadingToast = toast.loading(`Deleting ${selectedAssetIds.length} assets...`);
+    
+    try {
+      const { error } = await supabase
+        .from('assets')
+        .delete()
+        .in('id', selectedAssetIds);
+
+      if (error) throw error;
+
+      // Log bulk deletion operation
+      await supabase.rpc('log_bulk_operation', {
+        p_action_type: 'bulk_delete',
+        p_table_name: 'assets',
+        p_count: selectedAssetIds.length,
+        p_metadata: { deleted_ids: selectedAssetIds }
+      });
+
+      toast.dismiss(loadingToast);
+      toast.success(`Successfully deleted ${selectedAssetIds.length} asset${selectedAssetIds.length !== 1 ? 's' : ''}`);
+      setSelectedAssetIds([]);
+      setShowBulkDeleteDialog(false);
+      fetchAssets();
+    } catch (error) {
+      toast.dismiss(loadingToast);
+      console.error('Error deleting assets:', error);
+      toast.error("Failed to delete assets");
     }
   };
 
@@ -562,6 +605,9 @@ export default function Assets() {
         onView={handleView}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        onBulkDelete={isAdmin ? handleBulkDeleteClick : undefined}
+        selectedIds={selectedAssetIds}
+        onSelectionChange={setSelectedAssetIds}
       />
 
       <AssetFormModal
@@ -700,6 +746,62 @@ export default function Assets() {
                 : `Processing asset ${importProgress} of ${importTotal}...`}
             </p>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <Dialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              <DialogTitle>Confirm Bulk Deletion</DialogTitle>
+            </div>
+            <DialogDescription>
+              You are about to permanently delete {selectedAssetIds.length} asset{selectedAssetIds.length !== 1 ? 's' : ''}. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
+              <p className="font-semibold text-sm mb-2">Assets to be deleted:</p>
+              <ScrollArea className="h-[200px] pr-4">
+                <div className="space-y-2">
+                  {assets
+                    .filter(asset => selectedAssetIds.includes(asset.id))
+                    .map((asset, index) => (
+                      <div key={asset.id} className="flex items-start gap-3 p-2 bg-background rounded border text-sm">
+                        <span className="font-mono text-muted-foreground w-8">{index + 1}.</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{asset.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {asset.division} → {asset.district} → {asset.upazila} → {asset.union_name}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {asset.brand} {asset.model} • Qty: {asset.qty}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </ScrollArea>
+            </div>
+
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <p className="text-sm text-amber-900 dark:text-amber-100">
+                <strong>Warning:</strong> This will permanently remove these assets from the database. All associated data will be lost.
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleBulkDeleteConfirm}>
+              Delete {selectedAssetIds.length} Asset{selectedAssetIds.length !== 1 ? 's' : ''}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
