@@ -4,10 +4,13 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Asset } from "@/types/asset";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, AlertCircle, XCircle, AlertTriangle } from "lucide-react";
+import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X } from "lucide-react";
 import { ImportRowResult } from "@/utils/importUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { assetSchema } from "@/lib/validations";
 
 interface ImportPreviewDialogProps {
   open: boolean;
@@ -15,6 +18,7 @@ interface ImportPreviewDialogProps {
   rowResults: ImportRowResult[];
   onConfirm: () => void;
   importMode: 'insert' | 'update' | 'upsert';
+  onRowsUpdate: (updatedRows: ImportRowResult[]) => void;
 }
 
 export function ImportPreviewDialog({ 
@@ -22,10 +26,20 @@ export function ImportPreviewDialog({
   onOpenChange, 
   rowResults, 
   onConfirm,
-  importMode 
+  importMode,
+  onRowsUpdate
 }: ImportPreviewDialogProps) {
-  const validRows = rowResults.filter(r => r.isValid);
-  const invalidRows = rowResults.filter(r => !r.isValid);
+  const [editingCell, setEditingCell] = useState<{ rowNumber: number; field: string } | null>(null);
+  const [editValue, setEditValue] = useState<string>("");
+  const [localRows, setLocalRows] = useState<ImportRowResult[]>(rowResults);
+
+  // Update local rows when rowResults prop changes
+  useState(() => {
+    setLocalRows(rowResults);
+  });
+
+  const validRows = localRows.filter(r => r.isValid);
+  const invalidRows = localRows.filter(r => !r.isValid);
   const hasErrors = invalidRows.length > 0;
 
   const getModeLabel = () => {
@@ -48,6 +62,118 @@ export function ImportPreviewDialog({
     return row.errors
       .filter(e => e.field === field)
       .map(e => e.message);
+  };
+
+  const startEditing = (rowNumber: number, field: string, currentValue: any) => {
+    setEditingCell({ rowNumber, field });
+    setEditValue(currentValue?.toString() || "");
+  };
+
+  const cancelEditing = () => {
+    setEditingCell(null);
+    setEditValue("");
+  };
+
+  const saveEdit = () => {
+    if (!editingCell) return;
+
+    const updatedRows = localRows.map(row => {
+      if (row.rowNumber === editingCell.rowNumber) {
+        // Update the field value
+        const updatedData = {
+          ...row.data,
+          [editingCell.field]: editValue.trim()
+        };
+
+        // Re-validate the row
+        const validation = assetSchema.safeParse(updatedData);
+        
+        if (validation.success) {
+          return {
+            ...row,
+            data: validation.data,
+            isValid: true,
+            errors: []
+          };
+        } else {
+          return {
+            ...row,
+            data: updatedData,
+            isValid: false,
+            errors: validation.error.errors.map(e => ({
+              field: e.path.join('.'),
+              message: e.message
+            }))
+          };
+        }
+      }
+      return row;
+    });
+
+    setLocalRows(updatedRows);
+    onRowsUpdate(updatedRows);
+    cancelEditing();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      saveEdit();
+    } else if (e.key === 'Escape') {
+      cancelEditing();
+    }
+  };
+
+  const renderCell = (row: ImportRowResult, field: string, value: any) => {
+    const hasError = getFieldErrors(row, field).length > 0;
+    const isEditing = editingCell?.rowNumber === row.rowNumber && editingCell?.field === field;
+
+    if (isEditing) {
+      return (
+        <div className="flex items-center gap-1">
+          <Input
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="h-7 text-xs"
+            autoFocus
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            onClick={saveEdit}
+          >
+            <Check className="h-3 w-3 text-green-600" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            onClick={cancelEditing}
+          >
+            <X className="h-3 w-3 text-destructive" />
+          </Button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="flex items-center gap-2 group">
+        <span className={!value ? "text-muted-foreground italic" : ""}>
+          {value || "missing"}
+        </span>
+        {!row.isValid && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+            onClick={() => startEditing(row.rowNumber, field, value)}
+          >
+            <Edit2 className="h-3 w-3" />
+          </Button>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -120,7 +246,7 @@ export function ImportPreviewDialog({
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {rowResults.map((row) => (
+                      {localRows.map((row) => (
                         <TableRow 
                           key={row.rowNumber}
                           className={!row.isValid ? 'bg-destructive/10 hover:bg-destructive/15' : ''}
@@ -144,42 +270,86 @@ export function ImportPreviewDialog({
                                         </li>
                                       ))}
                                     </ul>
+                                    <p className="text-xs mt-2 pt-2 border-t">
+                                      <strong>Tip:</strong> Hover over fields with errors and click the edit icon to fix them.
+                                    </p>
                                   </div>
                                 </TooltipContent>
                               </Tooltip>
                             )}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'division').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.division || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'division', row.data.division)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'district').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.district || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'district', row.data.district)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'upazila').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.upazila || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'upazila', row.data.upazila)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'union_name').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.union_name || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'union_name', row.data.union_name)}
                           </TableCell>
                           <TableCell className={`font-medium ${getFieldErrors(row, 'name').length > 0 ? 'bg-destructive/20' : ''}`}>
-                            {row.data.name || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'name', row.data.name)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'brand').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.brand || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'brand', row.data.brand)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'model').length > 0 ? 'bg-destructive/20' : ''}>
-                            {row.data.model || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'model', row.data.model)}
                           </TableCell>
                           <TableCell className={`text-xs ${getFieldErrors(row, 'date_of_installation').length > 0 ? 'bg-destructive/20' : ''}`}>
-                            {row.data.date_of_installation || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'date_of_installation', row.data.date_of_installation)}
                           </TableCell>
                           <TableCell className={`text-xs ${getFieldErrors(row, 'end_of_life').length > 0 ? 'bg-destructive/20' : ''}`}>
-                            {row.data.end_of_life || <span className="text-muted-foreground italic">missing</span>}
+                            {renderCell(row, 'end_of_life', row.data.end_of_life)}
                           </TableCell>
                           <TableCell className={getFieldErrors(row, 'qty').length > 0 ? 'bg-destructive/20' : ''}>
-                            <Badge variant={row.isValid ? "outline" : "destructive"} className="font-mono text-xs">
-                              {row.data.qty ?? 1}
-                            </Badge>
+                            {editingCell?.rowNumber === row.rowNumber && editingCell?.field === 'qty' ? (
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="number"
+                                  value={editValue}
+                                  onChange={(e) => setEditValue(e.target.value)}
+                                  onKeyDown={handleKeyDown}
+                                  className="h-7 w-20 text-xs"
+                                  autoFocus
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0"
+                                  onClick={saveEdit}
+                                >
+                                  <Check className="h-3 w-3 text-green-600" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0"
+                                  onClick={cancelEditing}
+                                >
+                                  <X className="h-3 w-3 text-destructive" />
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 group">
+                                <Badge variant={row.isValid ? "outline" : "destructive"} className="font-mono text-xs">
+                                  {row.data.qty ?? 1}
+                                </Badge>
+                                {!row.isValid && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={() => startEditing(row.rowNumber, 'qty', row.data.qty)}
+                                  >
+                                    <Edit2 className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}

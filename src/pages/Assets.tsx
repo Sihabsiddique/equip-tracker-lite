@@ -659,6 +659,14 @@ export default function Assets() {
         rowResults={rowResults}
         onConfirm={handleConfirmImport}
         importMode={importMode}
+        onRowsUpdate={(updatedRows) => {
+          setRowResults(updatedRows);
+          // Update valid assets list
+          const validUpdatedAssets = updatedRows
+            .filter(r => r.isValid)
+            .map(r => r.data);
+          setValidAssets(validUpdatedAssets);
+        }}
       />
 
       {/* Import Progress Dialog */}
