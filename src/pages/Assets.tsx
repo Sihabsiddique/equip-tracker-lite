@@ -431,34 +431,42 @@ export default function Assets() {
               })
               .eq('id', existingAssets[0].id);
 
-            if (!updateError) {
-              updateCount++;
-              successCount++;
-            } else {
-              if (import.meta.env.DEV) {
-                console.error('Import update error:', updateError);
-              }
-            }
-          } else if (importMode === 'upsert') {
-            // Asset doesn't exist and mode is upsert - insert it
-            const { error: insertError } = await supabase
-              .from('assets')
-              .insert({
-                ...asset as any,
-                created_by: user?.id,
-                replacement_times: asset.replacement_times || 0,
-                replacement_date: asset.replacement_date || null,
+            if (updateError) {
+              console.error('[Import Debug] Update error:', {
+                error: updateError,
+                message: updateError.message,
+                hint: (updateError as any).hint,
+                details: (updateError as any).details,
               });
-
-            if (!insertError) {
-              insertCount++;
-              successCount++;
-            } else {
-              if (import.meta.env.DEV) {
-                console.error('Import upsert error:', insertError);
-              }
+              throw updateError;
             }
+
+            updateCount++;
+            successCount++;
+        } else if (importMode === 'upsert') {
+          // Asset doesn't exist and mode is upsert - insert it
+          const { error: insertError } = await supabase
+            .from('assets')
+            .insert({
+              ...asset as any,
+              created_by: user?.id,
+              replacement_times: asset.replacement_times || 0,
+              replacement_date: asset.replacement_date || null,
+            });
+
+          if (insertError) {
+            console.error('[Import Debug] Upsert-insert error:', {
+              error: insertError,
+              message: insertError.message,
+              hint: (insertError as any).hint,
+              details: (insertError as any).details,
+            });
+            throw insertError;
           }
+
+          insertCount++;
+          successCount++;
+        }
         }
         
         // Log bulk update/upsert operation
