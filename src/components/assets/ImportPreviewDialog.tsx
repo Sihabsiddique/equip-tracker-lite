@@ -4,8 +4,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Asset } from "@/types/asset";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X, Download } from "lucide-react";
-import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate, exportValidationErrors } from "@/utils/importUtils";
+import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X, Download, Wand2 } from "lucide-react";
+import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate, exportValidationErrors, autoFixRows } from "@/utils/importUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -118,6 +118,24 @@ export function ImportPreviewDialog({
     setLocalRows(updatedRows);
     onRowsUpdate(updatedRows);
     cancelEditing();
+  };
+
+  const handleAutoFix = () => {
+    const fixedRows = autoFixRows(localRows);
+    const fixedCount = fixedRows.filter((row, idx) => !localRows[idx].isValid && row.isValid).length;
+    
+    setLocalRows(fixedRows);
+    onRowsUpdate(fixedRows);
+    
+    if (fixedCount > 0) {
+      toast.success(`Auto-fixed ${fixedCount} row${fixedCount !== 1 ? 's' : ''}`, {
+        description: "Common issues like whitespace, dates, and defaults were corrected"
+      });
+    } else {
+      toast.info("No rows could be auto-fixed", {
+        description: "The remaining errors require manual correction"
+      });
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -266,22 +284,33 @@ export function ImportPreviewDialog({
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <strong>{invalidRows.length} row{invalidRows.length !== 1 ? 's have' : ' has'} validation errors.</strong>
-                    {' '}Please fix the errors in your spreadsheet before importing. Only valid rows will be imported if you proceed.
+                    {' '}Try auto-fix to automatically correct common issues, or fix manually in your spreadsheet.
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      exportValidationErrors(localRows);
-                      toast.success("Exported validation errors", {
-                        description: `${invalidRows.length} row${invalidRows.length !== 1 ? 's' : ''} with errors exported to CSV`
-                      });
-                    }}
-                    className="flex-shrink-0 bg-white hover:bg-red-50 border-red-300 text-red-900"
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Export Errors
-                  </Button>
+                  <div className="flex gap-2 flex-shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleAutoFix}
+                      className="bg-white hover:bg-purple-50 border-purple-300 text-purple-900"
+                    >
+                      <Wand2 className="h-4 w-4 mr-2" />
+                      Auto-Fix
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        exportValidationErrors(localRows);
+                        toast.success("Exported validation errors", {
+                          description: `${invalidRows.length} row${invalidRows.length !== 1 ? 's' : ''} with errors exported to CSV`
+                        });
+                      }}
+                      className="bg-white hover:bg-red-50 border-red-300 text-red-900"
+                    >
+                      <Download className="h-4 w-4 mr-2" />
+                      Export Errors
+                    </Button>
+                  </div>
                 </div>
               </AlertDescription>
             </Alert>
