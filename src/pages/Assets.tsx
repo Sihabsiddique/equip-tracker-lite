@@ -303,9 +303,6 @@ export default function Assets() {
               ...asset as any,
               created_by: user?.id,
               replacement_times: asset.replacement_times || 0,
-              // Ensure dates are properly formatted or null
-              date_of_installation: asset.date_of_installation || null,
-              end_of_life: asset.end_of_life || null,
               replacement_date: asset.replacement_date || null,
             }))
           )
@@ -352,9 +349,6 @@ export default function Assets() {
                 id: undefined, // Remove id from update
                 created_by: undefined, // Don't update created_by
                 created_at: undefined, // Don't update created_at
-                // Ensure dates are properly formatted or null
-                date_of_installation: asset.date_of_installation || null,
-                end_of_life: asset.end_of_life || null,
                 replacement_date: asset.replacement_date || null,
               })
               .eq('id', existingAssets[0].id);
@@ -375,9 +369,6 @@ export default function Assets() {
                 ...asset as any,
                 created_by: user?.id,
                 replacement_times: asset.replacement_times || 0,
-                // Ensure dates are properly formatted or null
-                date_of_installation: asset.date_of_installation || null,
-                end_of_life: asset.end_of_life || null,
                 replacement_date: asset.replacement_date || null,
               });
 
