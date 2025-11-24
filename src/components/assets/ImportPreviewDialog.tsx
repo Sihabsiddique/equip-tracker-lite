@@ -9,7 +9,7 @@ import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate, exportVal
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { assetSchema } from "@/lib/validations";
 import { toast } from "sonner";
 
@@ -36,12 +36,36 @@ export function ImportPreviewDialog({
 }: ImportPreviewDialogProps) {
   const [editingCell, setEditingCell] = useState<{ rowNumber: number; field: string } | null>(null);
   const [editValue, setEditValue] = useState<string>("");
-  const [localRows, setLocalRows] = useState<ImportRowResult[]>(rowResults);
+  const [localRows, setLocalRows] = useState<ImportRowResult[]>([]);
+  const [hasAutoFixed, setHasAutoFixed] = useState(false);
 
-  // Update local rows when rowResults prop changes
-  useState(() => {
-    setLocalRows(rowResults);
-  });
+  // Update local rows when rowResults prop changes and auto-fix on first load
+  useEffect(() => {
+    if (rowResults.length > 0 && !hasAutoFixed) {
+      const invalidCount = rowResults.filter(r => !r.isValid).length;
+      
+      if (invalidCount > 0) {
+        // Automatically apply auto-fix on first load
+        const fixedRows = autoFixRows(rowResults);
+        const fixedCount = fixedRows.filter((row, idx) => !rowResults[idx].isValid && row.isValid).length;
+        
+        setLocalRows(fixedRows);
+        onRowsUpdate(fixedRows);
+        setHasAutoFixed(true);
+        
+        if (fixedCount > 0) {
+          toast.success(`Auto-formatted ${fixedCount} row${fixedCount !== 1 ? 's' : ''}`, {
+            description: "Whitespace, dates, and defaults were automatically corrected"
+          });
+        }
+      } else {
+        setLocalRows(rowResults);
+        setHasAutoFixed(true);
+      }
+    } else if (rowResults.length > 0 && hasAutoFixed) {
+      setLocalRows(rowResults);
+    }
+  }, [rowResults, hasAutoFixed, onRowsUpdate]);
 
   const validRows = localRows.filter(r => r.isValid);
   const invalidRows = localRows.filter(r => !r.isValid);
