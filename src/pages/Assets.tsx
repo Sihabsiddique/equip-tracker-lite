@@ -71,7 +71,8 @@ export default function Assets() {
   const [importMode, setImportMode] = useState<'insert' | 'update' | 'upsert'>('insert');
   const [showImportModeDialog, setShowImportModeDialog] = useState(false);
   const [showImportPreview, setShowImportPreview] = useState(false);
-  const [previewData, setPreviewData] = useState<Partial<Asset>[]>([]);
+  const [rowResults, setRowResults] = useState<any[]>([]);
+  const [validAssets, setValidAssets] = useState<Partial<Asset>[]>([]);
   const [importProgress, setImportProgress] = useState(0);
   const [importTotal, setImportTotal] = useState(0);
   const [isImporting, setIsImporting] = useState(false);
@@ -263,7 +264,7 @@ export default function Assets() {
     try {
       const result = await importFromExcel(file);
 
-      if (!result.success || !result.data) {
+      if (!result.success || !result.rows) {
         toast.dismiss(loadingToast);
         toast.error("Import failed", {
           description: result.errors?.join('\n') || "Unknown error",
@@ -271,9 +272,17 @@ export default function Assets() {
         return;
       }
 
-      // Show preview dialog instead of importing directly
+      // Show preview dialog with validation results
       toast.dismiss(loadingToast);
-      setPreviewData(result.data);
+      
+      if (result.invalidCount && result.invalidCount > 0) {
+        toast.warning(`Found ${result.invalidCount} row${result.invalidCount !== 1 ? 's' : ''} with validation errors`, {
+          description: "Please review the errors in the preview dialog."
+        });
+      }
+      
+      setRowResults(result.rows);
+      setValidAssets(result.data || []);
       setShowImportPreview(true);
     } catch (error) {
       toast.dismiss(loadingToast);
@@ -293,8 +302,8 @@ export default function Assets() {
     setShowImportPreview(false);
     setIsImporting(true);
     setImportProgress(0);
-    setImportTotal(previewData.length);
-    const loadingToast = toast.loading("Importing assets... (0/" + previewData.length + ")");
+    setImportTotal(validAssets.length);
+    const loadingToast = toast.loading("Importing assets... (0/" + validAssets.length + ")");
 
     try {
       let successCount = 0;
@@ -302,11 +311,11 @@ export default function Assets() {
       let insertCount = 0;
 
       if (importMode === 'insert') {
-        // Insert all assets into the database
+        // Insert all valid assets into the database
         const { data: insertedAssets, error: insertError } = await supabase
           .from('assets')
           .insert(
-            previewData.map((asset) => ({
+            validAssets.map((asset) => ({
               ...asset as any,
               created_by: user?.id,
               replacement_times: asset.replacement_times || 0,
@@ -335,13 +344,13 @@ export default function Assets() {
           });
         }
       } else if (importMode === 'update' || importMode === 'upsert') {
-        // Process each asset individually for update/upsert
-        for (let i = 0; i < previewData.length; i++) {
-          const asset = previewData[i];
+        // Process each valid asset individually for update/upsert
+        for (let i = 0; i < validAssets.length; i++) {
+          const asset = validAssets[i];
           
           // Update progress
           setImportProgress(i + 1);
-          toast.loading(`Importing assets... (${i + 1}/${previewData.length})`, { id: loadingToast });
+          toast.loading(`Importing assets... (${i + 1}/${validAssets.length})`, { id: loadingToast });
           
           // Find existing asset based on unique fields
           const { data: existingAssets } = await supabase
@@ -432,7 +441,8 @@ export default function Assets() {
       }
       toast.error("Failed to import assets");
     } finally {
-      setPreviewData([]);
+      setRowResults([]);
+      setValidAssets([]);
       setIsImporting(false);
       setImportProgress(0);
       setImportTotal(0);
@@ -639,8 +649,14 @@ export default function Assets() {
       {/* Import Preview Dialog */}
       <ImportPreviewDialog
         open={showImportPreview}
-        onOpenChange={setShowImportPreview}
-        previewData={previewData}
+        onOpenChange={(open) => {
+          setShowImportPreview(open);
+          if (!open) {
+            setRowResults([]);
+            setValidAssets([]);
+          }
+        }}
+        rowResults={rowResults}
         onConfirm={handleConfirmImport}
         importMode={importMode}
       />
