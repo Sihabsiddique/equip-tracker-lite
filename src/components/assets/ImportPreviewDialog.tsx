@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Asset } from "@/types/asset";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X, Download } from "lucide-react";
-import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate } from "@/utils/importUtils";
+import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate, exportValidationErrors } from "@/utils/importUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -263,8 +263,26 @@ export function ImportPreviewDialog({
             <Alert variant="destructive" className="flex-shrink-0">
               <XCircle className="h-4 w-4" />
               <AlertDescription>
-                <strong>{invalidRows.length} row{invalidRows.length !== 1 ? 's have' : ' has'} validation errors.</strong>
-                {' '}Please fix the errors in your spreadsheet before importing. Only valid rows will be imported if you proceed.
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <strong>{invalidRows.length} row{invalidRows.length !== 1 ? 's have' : ' has'} validation errors.</strong>
+                    {' '}Please fix the errors in your spreadsheet before importing. Only valid rows will be imported if you proceed.
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      exportValidationErrors(localRows);
+                      toast.success("Exported validation errors", {
+                        description: `${invalidRows.length} row${invalidRows.length !== 1 ? 's' : ''} with errors exported to CSV`
+                      });
+                    }}
+                    className="flex-shrink-0 bg-white hover:bg-red-50 border-red-300 text-red-900"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Export Errors
+                  </Button>
+                </div>
               </AlertDescription>
             </Alert>
           )}

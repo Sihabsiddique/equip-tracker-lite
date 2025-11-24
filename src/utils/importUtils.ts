@@ -435,6 +435,44 @@ export function downloadCorrectedTemplate(rowData?: ImportRowResult[]) {
   XLSX.writeFile(workbook, 'Equipment_Inventory_Corrected.xlsx');
 }
 
+export function exportValidationErrors(rowResults: ImportRowResult[]) {
+  const invalidRows = rowResults.filter(r => !r.isValid);
+  
+  if (invalidRows.length === 0) {
+    return;
+  }
+
+  // Create CSV header
+  const csvRows = [
+    ['Row Number', 'Field', 'Error Message'].join(',')
+  ];
+
+  // Add each error as a separate row
+  invalidRows.forEach(row => {
+    row.errors.forEach(error => {
+      const csvRow = [
+        row.rowNumber.toString(),
+        error.field,
+        `"${error.message.replace(/"/g, '""')}"` // Escape quotes in error messages
+      ].join(',');
+      csvRows.push(csvRow);
+    });
+  });
+
+  // Create blob and download
+  const csvContent = csvRows.join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  
+  link.setAttribute('href', url);
+  link.setAttribute('download', 'Import_Validation_Errors.csv');
+  link.style.visibility = 'hidden';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export function downloadTemplate() {
   // Match the exact format from the provided Excel file
   const headers = [
