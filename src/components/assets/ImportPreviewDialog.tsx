@@ -41,13 +41,24 @@ export function ImportPreviewDialog({
 
   // Update local rows when rowResults prop changes and auto-fix on first load
   useEffect(() => {
-    if (rowResults.length > 0 && !hasAutoFixed) {
+    if (rowResults.length === 0) {
+      setLocalRows([]);
+      setHasAutoFixed(false);
+      return;
+    }
+
+    if (!hasAutoFixed) {
       const invalidCount = rowResults.filter(r => !r.isValid).length;
       
       if (invalidCount > 0) {
         // Automatically apply auto-fix on first load
         const fixedRows = autoFixRows(rowResults);
-        const fixedCount = fixedRows.filter((row, idx) => !rowResults[idx].isValid && row.isValid).length;
+        
+        // Count how many rows were actually fixed
+        const fixedCount = fixedRows.reduce((count, fixedRow, idx) => {
+          const originalRow = rowResults[idx];
+          return !originalRow.isValid && fixedRow.isValid ? count + 1 : count;
+        }, 0);
         
         setLocalRows(fixedRows);
         onRowsUpdate(fixedRows);
@@ -62,7 +73,8 @@ export function ImportPreviewDialog({
         setLocalRows(rowResults);
         setHasAutoFixed(true);
       }
-    } else if (rowResults.length > 0 && hasAutoFixed) {
+    } else {
+      // Subsequent updates after auto-fix
       setLocalRows(rowResults);
     }
   }, [rowResults, hasAutoFixed, onRowsUpdate]);
@@ -146,7 +158,12 @@ export function ImportPreviewDialog({
 
   const handleAutoFix = () => {
     const fixedRows = autoFixRows(localRows);
-    const fixedCount = fixedRows.filter((row, idx) => !localRows[idx].isValid && row.isValid).length;
+    
+    // Count rows that changed from invalid to valid
+    const fixedCount = fixedRows.reduce((count, fixedRow, idx) => {
+      const originalRow = localRows[idx];
+      return !originalRow.isValid && fixedRow.isValid ? count + 1 : count;
+    }, 0);
     
     setLocalRows(fixedRows);
     onRowsUpdate(fixedRows);

@@ -89,7 +89,13 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(asset.date_of_installation).toLocaleDateString()}
+                  {(() => {
+                    try {
+                      return new Date(asset.date_of_installation).toLocaleDateString();
+                    } catch {
+                      return asset.date_of_installation;
+                    }
+                  })()}
                 </span>
               </div>
             ))}

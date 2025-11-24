@@ -156,10 +156,22 @@ export function AssetTable({
                 <TableCell className="font-medium">{asset.name}</TableCell>
                 <TableCell>{asset.qty}</TableCell>
                 <TableCell>
-                  {asset.date_of_installation ? new Date(asset.date_of_installation).toLocaleDateString() : 'N/A'}
+                  {asset.date_of_installation ? (() => {
+                    try {
+                      return new Date(asset.date_of_installation).toLocaleDateString();
+                    } catch {
+                      return asset.date_of_installation;
+                    }
+                  })() : 'N/A'}
                 </TableCell>
                 <TableCell>
-                  {asset.end_of_life ? new Date(asset.end_of_life).toLocaleDateString() : 'N/A'}
+                  {asset.end_of_life ? (() => {
+                    try {
+                      return new Date(asset.end_of_life).toLocaleDateString();
+                    } catch {
+                      return asset.end_of_life;
+                    }
+                  })() : 'N/A'}
                 </TableCell>
                 <TableCell className="text-center">{asset.replacement_times || 0}</TableCell>
                 <TableCell>{getStatusBadge(asset.status)}</TableCell>
