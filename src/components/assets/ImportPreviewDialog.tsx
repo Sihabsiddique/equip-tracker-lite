@@ -244,15 +244,15 @@ export function ImportPreviewDialog({
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      downloadCorrectedTemplate();
-                      toast.success("Downloaded corrected template", {
-                        description: "Use this template with the correct column headers"
+                      downloadCorrectedTemplate(localRows);
+                      toast.success("Downloaded file with your data", {
+                        description: "Your data has been reformatted with correct column headers"
                       });
                     }}
                     className="flex-shrink-0 bg-white hover:bg-amber-50 border-amber-300 text-amber-900"
                   >
                     <Download className="h-4 w-4 mr-2" />
-                    Download Corrected Template
+                    Download with Your Data
                   </Button>
                 </div>
               </AlertDescription>

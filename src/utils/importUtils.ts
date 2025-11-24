@@ -359,7 +359,7 @@ export function importFromExcel(file: File): Promise<ImportResult> {
   });
 }
 
-export function downloadCorrectedTemplate() {
+export function downloadCorrectedTemplate(rowData?: ImportRowResult[]) {
   // Generate template with correct column headers
   const headers = [
     'SL',
@@ -389,14 +389,50 @@ export function downloadCorrectedTemplate() {
     'Remarks',
   ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+  // If row data is provided, populate it
+  const rows: any[][] = [headers];
+  
+  if (rowData && rowData.length > 0) {
+    rowData.forEach((row, index) => {
+      const asset = row.data;
+      rows.push([
+        (index + 1).toString(), // SL
+        asset.division || '',
+        asset.district || '',
+        asset.upazila || '',
+        asset.union_name || '',
+        asset.pop_location || '',
+        asset.union_nttn_person_name || '',
+        asset.union_nttn_contact_number || '',
+        asset.name || '',
+        asset.brand || '',
+        asset.model || '',
+        asset.description || '',
+        asset.core_input || '',
+        asset.qty?.toString() || '1',
+        asset.date_of_installation || '',
+        asset.end_of_life || '',
+        asset.replacement_brand || '',
+        asset.replacement_model || '',
+        asset.replacement_description || '',
+        asset.replacement_qty?.toString() || '',
+        asset.replacement_date || '',
+        asset.replacement_times?.toString() || '0',
+        asset.reasons_of_replacement || '',
+        asset.verified_by || '',
+        asset.remarks || '',
+      ]);
+    });
+  }
+
+  const worksheet = XLSX.utils.aoa_to_sheet(rows);
   
   // Set column widths for better readability
   worksheet['!cols'] = headers.map(() => ({ wch: 20 }));
   
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
-  XLSX.writeFile(workbook, 'Equipment_Inventory_Corrected_Template.xlsx');
+  XLSX.writeFile(workbook, 'Equipment_Inventory_Corrected.xlsx');
 }
 
 export function downloadTemplate() {
