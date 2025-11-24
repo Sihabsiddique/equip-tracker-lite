@@ -359,6 +359,46 @@ export function importFromExcel(file: File): Promise<ImportResult> {
   });
 }
 
+export function downloadCorrectedTemplate() {
+  // Generate template with correct column headers
+  const headers = [
+    'SL',
+    'Division',
+    'District',
+    'Upazila',
+    'Union',
+    'PoP Location',
+    'Union NTTN Person Name',
+    'Union NTTN Contact Number',
+    'Name',
+    'Brand',
+    'Model',
+    'Description',
+    'Core Input',
+    'Qty',
+    'Date of Installation',
+    'End of life',
+    'Brand', // Replacement Brand (xlsx will auto-rename to Brand.1)
+    'Model', // Replacement Model (xlsx will auto-rename to Model.1)
+    'Description', // Replacement Description (xlsx will auto-rename to Description.1)
+    'Qty', // Replacement Qty (xlsx will auto-rename to Qty.1)
+    'Replacement Date',
+    'Replacement Times',
+    'Reasons of Replacement',
+    'Verifyed by CA/IE',
+    'Remarks',
+  ];
+
+  const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+  
+  // Set column widths for better readability
+  worksheet['!cols'] = headers.map(() => ({ wch: 20 }));
+  
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
+  XLSX.writeFile(workbook, 'Equipment_Inventory_Corrected_Template.xlsx');
+}
+
 export function downloadTemplate() {
   // Match the exact format from the provided Excel file
   const headers = [
