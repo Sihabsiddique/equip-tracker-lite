@@ -7,7 +7,7 @@ import { AssetFormModal } from "@/components/assets/AssetFormModal";
 import { EOLAlert } from "@/components/assets/EOLAlert";
 import { ImportPreviewDialog } from "@/components/assets/ImportPreviewDialog";
 import { exportToCSV, exportToExcel } from "@/utils/exportUtils";
-import { importFromExcel, downloadTemplate } from "@/utils/importUtils";
+import { importFromExcel, downloadTemplate, ImportRowResult } from "@/utils/importUtils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -15,6 +15,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { assetSchema } from "@/lib/validations";
+import { Asset } from "@/types/asset";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Asset } from "@/types/asset";
 
 export default function Assets() {
   const { user } = useAuth();
@@ -42,7 +42,7 @@ export default function Assets() {
   const [importMode, setImportMode] = useState<'insert' | 'update' | 'upsert'>('insert');
   const [showImportModeDialog, setShowImportModeDialog] = useState(false);
   const [showImportPreview, setShowImportPreview] = useState(false);
-  const [rowResults, setRowResults] = useState<any[]>([]);
+  const [rowResults, setRowResults] = useState<ImportRowResult[]>([]);
   const [validAssets, setValidAssets] = useState<Partial<Asset>[]>([]);
   const [missingColumns, setMissingColumns] = useState<string[]>([]);
   const [columnSuggestions, setColumnSuggestions] = useState<any[]>([]);
@@ -298,11 +298,12 @@ export default function Assets() {
       
       if (result.invalidCount && result.invalidCount > 0) {
         toast.warning(`Found ${result.invalidCount} row${result.invalidCount !== 1 ? 's' : ''} with validation errors`, {
-          description: "Please review the errors in the preview dialog."
+          description: "Auto-fix will attempt to correct them automatically."
         });
       }
       
       setRowResults(result.rows);
+      // Note: validAssets will be updated by onRowsUpdate after auto-fix runs
       setValidAssets(result.data || []);
       setMissingColumns(result.missingColumns || []);
       setColumnSuggestions(result.columnSuggestions || []);
@@ -321,7 +322,36 @@ export default function Assets() {
     }
   };
 
+  // This function is called when rows are updated in the preview dialog (after auto-fix)
+  const handleRowsUpdate = (updatedRows: ImportRowResult[]) => {
+    console.log('[Import Debug] Rows updated, recalculating valid assets');
+    setRowResults(updatedRows);
+    
+    // Extract valid assets from updated rows
+    const newValidAssets = updatedRows
+      .filter(row => row.isValid)
+      .map(row => row.data);
+    
+    console.log('[Import Debug] Valid assets count:', newValidAssets.length);
+    setValidAssets(newValidAssets);
+  };
+
   const handleConfirmImport = async () => {
+    console.log('[Import Debug] Starting import with:', {
+      mode: importMode,
+      totalValidAssets: validAssets.length,
+      totalRowResults: rowResults.length,
+      validCount: rowResults.filter(r => r.isValid).length,
+      invalidCount: rowResults.filter(r => !r.isValid).length
+    });
+
+    if (validAssets.length === 0) {
+      toast.error("No valid assets to import", {
+        description: "All rows have validation errors. Please fix the errors or use auto-fix."
+      });
+      return;
+    }
+    
     setShowImportPreview(false);
     setIsImporting(true);
     setImportProgress(0);
@@ -348,9 +378,12 @@ export default function Assets() {
           .select();
 
         if (insertError) {
-          if (import.meta.env.DEV) {
-            console.error('Import insert error:', insertError);
-          }
+          console.error('[Import Debug] Insert error:', {
+            error: insertError,
+            message: insertError.message,
+            hint: insertError.hint,
+            details: insertError.details
+          });
           throw insertError;
         }
 
@@ -457,12 +490,22 @@ export default function Assets() {
         toast.success(message);
       }
       fetchAssets();
-    } catch (error) {
+    } catch (error: any) {
       toast.dismiss(loadingToast);
-      if (import.meta.env.DEV) {
-        console.error('Error importing assets:', error);
-      }
-      toast.error("Failed to import assets");
+      console.error('[Import Debug] Import failed:', {
+        error,
+        message: error?.message,
+        code: error?.code,
+        details: error?.details
+      });
+      
+      // Provide more specific error messages
+      const errorMessage = error?.message || "Failed to import assets";
+      const errorHint = error?.hint || error?.details || "Check console for details";
+      
+      toast.error("Import failed: " + errorMessage, {
+        description: errorHint
+      });
     } finally {
       setRowResults([]);
       setValidAssets([]);
@@ -472,90 +515,78 @@ export default function Assets() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-muted-foreground">Loading assets...</p>
-      </div>
-    );
-  }
+  const handleExportCSV = () => {
+    exportToCSV(filteredAssets, 'assets');
+    toast.success('Assets exported to CSV');
+  };
 
-  if (!isOperator) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center space-y-4">
-          <p className="text-muted-foreground">You don't have permission to access this page.</p>
-          <p className="text-sm text-muted-foreground">Please contact an administrator to assign you a role.</p>
-        </div>
-      </div>
-    );
-  }
+  const handleExportExcel = () => {
+    exportToExcel(filteredAssets, 'assets');
+    toast.success('Assets exported to Excel');
+  };
+
+  const handleDownloadTemplate = () => {
+    downloadTemplate();
+    toast.success('Template downloaded');
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h2 className="text-3xl font-bold text-foreground">Asset Management</h2>
-            {role && (
-              <Badge variant={role === 'admin' ? 'destructive' : role === 'verifier' ? 'default' : 'secondary'}>
-                {role.charAt(0).toUpperCase() + role.slice(1)}
-              </Badge>
-            )}
-          </div>
-          <p className="text-muted-foreground">Manage your equipment inventory</p>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Assets</h1>
+          <p className="text-muted-foreground">
+            Manage and track all your assets
+          </p>
         </div>
         <div className="flex gap-2">
-          <Button 
-            variant="outline" 
-            onClick={() => {
-              downloadTemplate();
-              toast.success("Template downloaded");
-            }}
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            Download Template
-          </Button>
-          {isOperator && (
-            <Button 
-              variant="outline" 
-              onClick={handleImportClick}
-            >
-              <Upload className="h-4 w-4 mr-2" />
-              Import Excel
-            </Button>
+          {(isAdmin || isOperator) && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadTemplate}
+              >
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                Template
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleImportClick}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Import
+              </Button>
+            </>
           )}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <Button 
-            variant="outline" 
-            onClick={() => {
-              exportToCSV(filteredAssets);
-              toast.success("CSV exported successfully");
-            }}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCSV}
           >
-            <FileDown className="h-4 w-4 mr-2" />
+            <FileDown className="mr-2 h-4 w-4" />
             Export CSV
           </Button>
-          <Button 
-            variant="outline" 
-            onClick={() => {
-              exportToExcel(filteredAssets);
-              toast.success("Excel exported successfully");
-            }}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
           >
-            <FileDown className="h-4 w-4 mr-2" />
+            <FileDown className="mr-2 h-4 w-4" />
             Export Excel
           </Button>
-          {isOperator && (
+          {(isAdmin || isOperator) && (
             <Button onClick={handleAddNew}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add New Asset
+              <Plus className="mr-2 h-4 w-4" />
+              Add Asset
             </Button>
           )}
         </div>
@@ -574,91 +605,123 @@ export default function Assets() {
         onUnionChange={setSelectedUnion}
         selectedType={selectedType}
         onTypeChange={setSelectedType}
+        assets={assets}
       />
+
+      {selectedAssetIds.length > 0 && isAdmin && (
+        <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary">
+              {selectedAssetIds.length} selected
+            </Badge>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={handleBulkDeleteClick}
+          >
+            Delete Selected
+          </Button>
+        </div>
+      )}
+
+      {isImporting && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-sm">
+            <span>Importing assets...</span>
+            <span>{importProgress} / {importTotal}</span>
+          </div>
+          <Progress value={(importProgress / importTotal) * 100} />
+        </div>
+      )}
 
       <AssetTable
         assets={filteredAssets}
+        loading={loading}
         onView={handleView}
         onEdit={handleEdit}
         onDelete={handleDelete}
-        onBulkDelete={isAdmin ? handleBulkDeleteClick : undefined}
-        selectedIds={selectedAssetIds}
+        selectedAssetIds={selectedAssetIds}
         onSelectionChange={setSelectedAssetIds}
       />
 
       <AssetFormModal
         open={modalOpen}
         onOpenChange={setModalOpen}
+        mode={modalMode}
         asset={selectedAsset}
         onSave={handleSave}
-        mode={modalMode}
       />
 
-      {/* Import Mode Dialog */}
+      <ImportPreviewDialog
+        open={showImportPreview}
+        onOpenChange={setShowImportPreview}
+        rowResults={rowResults}
+        onConfirm={handleConfirmImport}
+        importMode={importMode}
+        onRowsUpdate={handleRowsUpdate}
+        missingColumns={missingColumns}
+        columnSuggestions={columnSuggestions}
+      />
+
       <Dialog open={showImportModeDialog} onOpenChange={setShowImportModeDialog}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>Select Import Mode</DialogTitle>
             <DialogDescription>
-              Choose how you want to handle the imported data
+              Choose how you want to import the assets
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-3">
-              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="flex items-center space-x-2 cursor-pointer">
                 <input
                   type="radio"
                   name="importMode"
                   value="insert"
                   checked={importMode === 'insert'}
                   onChange={(e) => setImportMode(e.target.value as any)}
-                  className="w-4 h-4 mt-1"
+                  className="h-4 w-4"
                 />
-                <div className="flex-1">
+                <div>
                   <div className="font-medium">Insert Only</div>
                   <div className="text-sm text-muted-foreground">
-                    Add all records as new assets (may fail on duplicates)
+                    Add new assets only. Skip if asset already exists.
                   </div>
                 </div>
               </label>
-              
-              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+              <label className="flex items-center space-x-2 cursor-pointer">
                 <input
                   type="radio"
                   name="importMode"
                   value="update"
                   checked={importMode === 'update'}
                   onChange={(e) => setImportMode(e.target.value as any)}
-                  className="w-4 h-4 mt-1"
+                  className="h-4 w-4"
                 />
-                <div className="flex-1">
+                <div>
                   <div className="font-medium">Update Only</div>
                   <div className="text-sm text-muted-foreground">
-                    Update existing assets only (skip new records)
+                    Update existing assets only. Skip if asset doesn't exist.
                   </div>
                 </div>
               </label>
-              
-              <label className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border hover:bg-accent transition-colors">
+              <label className="flex items-center space-x-2 cursor-pointer">
                 <input
                   type="radio"
                   name="importMode"
                   value="upsert"
                   checked={importMode === 'upsert'}
                   onChange={(e) => setImportMode(e.target.value as any)}
-                  className="w-4 h-4 mt-1"
+                  className="h-4 w-4"
                 />
-                <div className="flex-1">
-                  <div className="font-medium">Insert & Update (Recommended)</div>
+                <div>
+                  <div className="font-medium">Insert or Update</div>
                   <div className="text-sm text-muted-foreground">
-                    Update existing assets and insert new ones
+                    Add new assets or update existing ones.
                   </div>
                 </div>
               </label>
-            </div>
-            
-            <div className="text-xs text-muted-foreground p-3 bg-muted rounded-md">
-              <strong>Note:</strong> Assets are matched by Division, District, Upazila, Union, and Equipment Name
             </div>
           </div>
           <DialogFooter>
@@ -672,110 +735,21 @@ export default function Assets() {
         </DialogContent>
       </Dialog>
 
-      {/* Import Preview Dialog */}
-      <ImportPreviewDialog
-        open={showImportPreview}
-        onOpenChange={(open) => {
-          setShowImportPreview(open);
-          if (!open) {
-            setRowResults([]);
-            setValidAssets([]);
-            setMissingColumns([]);
-            setColumnSuggestions([]);
-          }
-        }}
-        rowResults={rowResults}
-        onConfirm={handleConfirmImport}
-        importMode={importMode}
-        missingColumns={missingColumns}
-        columnSuggestions={columnSuggestions}
-        onRowsUpdate={(updatedRows) => {
-          setRowResults(updatedRows);
-          // Update valid assets list
-          const validUpdatedAssets = updatedRows
-            .filter(r => r.isValid)
-            .map(r => r.data);
-          setValidAssets(validUpdatedAssets);
-        }}
-      />
-
-      {/* Import Progress Dialog */}
-      <Dialog open={isImporting} onOpenChange={() => {}}>
-        <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
-          <DialogHeader>
-            <DialogTitle>Importing Assets</DialogTitle>
-            <DialogDescription>
-              Please wait while we import your assets. Do not close this window.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Progress</span>
-                <span className="font-medium">{importProgress} / {importTotal}</span>
-              </div>
-              <Progress value={(importProgress / importTotal) * 100} />
-            </div>
-            <p className="text-sm text-center text-muted-foreground">
-              {importProgress === importTotal && importTotal > 0
-                ? "Finalizing import..."
-                : `Processing asset ${importProgress} of ${importTotal}...`}
-            </p>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Bulk Delete Confirmation Dialog */}
       <Dialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent>
           <DialogHeader>
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-destructive" />
-              <DialogTitle>Confirm Bulk Deletion</DialogTitle>
-            </div>
+            <DialogTitle>Confirm Bulk Delete</DialogTitle>
             <DialogDescription>
-              You are about to permanently delete {selectedAssetIds.length} asset{selectedAssetIds.length !== 1 ? 's' : ''}. This action cannot be undone.
+              Are you sure you want to delete {selectedAssetIds.length} asset{selectedAssetIds.length !== 1 ? 's' : ''}?
+              This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          
-          <div className="space-y-4">
-            <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg">
-              <p className="font-semibold text-sm mb-2">Assets to be deleted:</p>
-              <ScrollArea className="h-[200px] pr-4">
-                <div className="space-y-2">
-                  {assets
-                    .filter(asset => selectedAssetIds.includes(asset.id))
-                    .map((asset, index) => (
-                      <div key={asset.id} className="flex items-start gap-3 p-2 bg-background rounded border text-sm">
-                        <span className="font-mono text-muted-foreground w-8">{index + 1}.</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium truncate">{asset.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {asset.division} → {asset.district} → {asset.upazila} → {asset.union_name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {asset.brand} {asset.model} • Qty: {asset.qty}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </ScrollArea>
-            </div>
-
-            <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-              <p className="text-sm text-amber-900 dark:text-amber-100">
-                <strong>Warning:</strong> This will permanently remove these assets from the database. All associated data will be lost.
-              </p>
-            </div>
-          </div>
-
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowBulkDeleteDialog(false)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleBulkDeleteConfirm}>
-              Delete {selectedAssetIds.length} Asset{selectedAssetIds.length !== 1 ? 's' : ''}
+              Delete
             </Button>
           </DialogFooter>
         </DialogContent>
