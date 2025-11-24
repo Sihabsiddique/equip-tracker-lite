@@ -271,37 +271,51 @@ export function downloadTemplate() {
     'Remarks',
   ];
 
-  // Add sample row to help users understand the format
-  const sampleRow = [
-    '1',
-    'Dhaka',
-    'Dhaka',
-    'Savar',
-    'Ashulia',
-    'Main Office',
-    'John Doe',
-    '+8801712345678',
-    'Cisco Router 2960',
-    'Cisco',
-    'C2960-24TT-L',
-    '24-port switch',
-    'Fiber Core 1',
-    '1',
-    '2024-01-01',
-    '2029-01-01',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '0',
-    '',
-    '',
-    '',
+  // Multiple comprehensive sample rows showing different scenarios
+  const sampleRows = [
+    [
+      '1', 'Dhaka', 'Dhaka', 'Savar', 'Ashulia', 'Main Office PoP',
+      'Abdul Rahman', '+8801712345678',
+      'Cisco Core Switch', 'Cisco', 'C9300-48P', '48-port Gigabit Switch', '48 Fiber Ports',
+      '5', '2023-01-15', '2028-01-15',
+      '', '', '', '', '', '0', '', '', 'Active network equipment'
+    ],
+    [
+      '2', 'Chittagong', 'Chittagong', 'Rangunia', 'Rangunia Union', 'Rangunia Central PoP',
+      'Fatima Begum', '01823456789',
+      'Mikrotik Router', 'Mikrotik', 'CCR1036-12G', 'Core Distribution Router', '12 Gigabit Ports',
+      '2', '2022-06-20', '2027-06-20',
+      '', '', '', '', '', '0', '', '', 'Main distribution point'
+    ],
+    [
+      '3', 'Rajshahi', 'Rajshahi', 'Paba', 'Paba Union', 'Paba PoP Station',
+      'Mohammad Ali', '+8801934567890',
+      'Huawei OLT', 'Huawei', 'MA5800-X7', 'Optical Line Terminal', '16 PON Ports',
+      '1', '2021-03-10', '2026-03-10',
+      'ZTE', 'C320', 'Next-gen OLT', '1', '2024-03-15', '1', 'Capacity upgrade', 'Admin User', 'Replaced due to end of life'
+    ],
+    [
+      '4', 'Khulna', 'Khulna', 'Dumuria', 'Dumuria Union', 'Dumuria Central',
+      'Ayesha Khan', '01645678901',
+      'Fiber Patch Panel', 'Corning', 'PPL-01U', '1U 24-port panel', '24 Fiber Ports',
+      '10', '2023-08-01', '2033-08-01',
+      '', '', '', '', '', '0', '', '', 'Installed in main rack'
+    ],
+    [
+      '5', 'Sylhet', 'Sylhet', 'Gowainghat', 'Gowainghat Union', 'Gowainghat PoP',
+      '', '',
+      'TP-Link Media Converter', 'TP-Link', 'MC220L', 'Gigabit Converter', 'SFP Slot',
+      '20', '2024-01-10', '2029-01-10',
+      '', '', '', '', '', '0', '', '', 'Backup units available'
+    ]
   ];
 
-  const worksheet = XLSX.utils.aoa_to_sheet([headers, sampleRow]);
+  const worksheet = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
+  
+  // Set column widths for better readability
+  worksheet['!cols'] = headers.map(() => ({ wch: 20 }));
+  
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, 'Equipment Inventory');
-  XLSX.writeFile(workbook, 'Equipment_Inventory_Template.xlsx');
+  XLSX.writeFile(workbook, 'Equipment_Inventory_Sample.xlsx');
 }
