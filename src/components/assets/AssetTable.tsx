@@ -12,17 +12,29 @@ import {
 } from "@/components/ui/table";
 import { Eye, Pencil, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { useUserRole } from "@/hooks/useUserRole";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface AssetTableProps {
   assets: Asset[];
   onView: (asset: Asset) => void;
   onEdit: (asset: Asset) => void;
   onDelete: (id: string) => void;
+  onBulkDelete?: (ids: string[]) => void;
+  selectedIds?: string[];
+  onSelectionChange?: (ids: string[]) => void;
 }
 
 const ITEMS_PER_PAGE = 10;
 
-export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps) {
+export function AssetTable({ 
+  assets, 
+  onView, 
+  onEdit, 
+  onDelete, 
+  onBulkDelete,
+  selectedIds = [],
+  onSelectionChange 
+}: AssetTableProps) {
   const { isAdmin, isVerifier } = useUserRole();
   const [currentPage, setCurrentPage] = useState(1);
   
@@ -30,6 +42,26 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const currentAssets = assets.slice(startIndex, endIndex);
+  
+  const handleSelectAll = (checked: boolean) => {
+    if (checked) {
+      const allIds = currentAssets.map(asset => asset.id);
+      onSelectionChange?.(allIds);
+    } else {
+      onSelectionChange?.([]);
+    }
+  };
+  
+  const handleSelectAsset = (assetId: string, checked: boolean) => {
+    if (checked) {
+      onSelectionChange?.([...selectedIds, assetId]);
+    } else {
+      onSelectionChange?.(selectedIds.filter(id => id !== assetId));
+    }
+  };
+  
+  const allCurrentSelected = currentAssets.length > 0 && currentAssets.every(asset => selectedIds.includes(asset.id));
+  const someCurrentSelected = currentAssets.some(asset => selectedIds.includes(asset.id));
 
   const getStatusBadge = (status: Asset["status"]) => {
     const variants = {
@@ -47,10 +79,43 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
 
   return (
     <div className="space-y-4">
+      {isAdmin && onBulkDelete && selectedIds.length > 0 && (
+        <div className="flex items-center gap-3 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
+          <span className="text-sm font-medium">
+            {selectedIds.length} asset{selectedIds.length !== 1 ? 's' : ''} selected
+          </span>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => onBulkDelete(selectedIds)}
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            Delete Selected
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onSelectionChange?.([])}
+          >
+            Clear Selection
+          </Button>
+        </div>
+      )}
+      
       <div className="rounded-lg border border-border bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
+              {isAdmin && onBulkDelete && (
+                <TableHead className="w-12">
+                  <Checkbox
+                    checked={allCurrentSelected}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all assets on this page"
+                    className={someCurrentSelected && !allCurrentSelected ? "data-[state=checked]:bg-primary/50" : ""}
+                  />
+                </TableHead>
+              )}
               <TableHead className="w-12">SL</TableHead>
               <TableHead>Division</TableHead>
               <TableHead>District</TableHead>
@@ -71,6 +136,15 @@ export function AssetTable({ assets, onView, onEdit, onDelete }: AssetTableProps
           <TableBody>
             {currentAssets.map((asset, index) => (
               <TableRow key={asset.id}>
+                {isAdmin && onBulkDelete && (
+                  <TableCell>
+                    <Checkbox
+                      checked={selectedIds.includes(asset.id)}
+                      onCheckedChange={(checked) => handleSelectAsset(asset.id, checked as boolean)}
+                      aria-label={`Select ${asset.name}`}
+                    />
+                  </TableCell>
+                )}
                 <TableCell className="font-medium">{startIndex + index + 1}</TableCell>
                 <TableCell>{asset.division}</TableCell>
                 <TableCell>{asset.district}</TableCell>
