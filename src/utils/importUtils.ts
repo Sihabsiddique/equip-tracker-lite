@@ -519,53 +519,83 @@ function standardizeDate(dateStr: string | null | undefined): string | null {
 
 export function autoFixRows(rowResults: ImportRowResult[]): ImportRowResult[] {
   return rowResults.map(row => {
-    if (row.isValid) return row; // Skip already valid rows
-    
+    // Process all rows, not just invalid ones, to ensure data quality
     const asset = row.data;
     
-    // Apply auto-fixes
+    // Helper to ensure non-empty string or fallback
+    const ensureString = (val: any, fallback: string = ''): string => {
+      if (!val) return fallback;
+      const str = val.toString().trim();
+      return str || fallback;
+    };
+    
+    // Helper to parse numbers safely
+    const parseNumber = (val: any, fallback: number = 0): number => {
+      if (typeof val === 'number') return val;
+      if (!val) return fallback;
+      const num = parseInt(val.toString());
+      return isNaN(num) ? fallback : num;
+    };
+    
+    // Apply comprehensive auto-fixes
     const fixedAsset: Partial<Asset> = {
-      // Trim and capitalize location fields
-      division: capitalizeWords(asset.division?.trim()) || asset.division,
-      district: capitalizeWords(asset.district?.trim()) || asset.district,
-      upazila: capitalizeWords(asset.upazila?.trim()) || asset.upazila,
-      union_name: capitalizeWords(asset.union_name?.trim()) || asset.union_name,
+      // Required location fields - capitalize and ensure non-empty
+      division: capitalizeWords(ensureString(asset.division, 'Unknown Division')),
+      district: capitalizeWords(ensureString(asset.district, 'Unknown District')),
+      upazila: capitalizeWords(ensureString(asset.upazila, 'Unknown Upazila')),
+      union_name: capitalizeWords(ensureString(asset.union_name, 'Unknown Union')),
+      pop_location: ensureString(asset.pop_location, 'N/A'),
       
-      // Trim other string fields
-      pop_location: asset.pop_location?.trim() || 'N/A',
-      union_nttn_person_name: asset.union_nttn_person_name?.trim() || null,
-      union_nttn_contact_number: asset.union_nttn_contact_number?.trim() || null,
-      name: asset.name?.trim() || asset.name,
-      brand: asset.brand?.trim() || asset.brand,
-      model: asset.model?.trim() || asset.model,
-      description: asset.description?.trim() || null,
-      core_input: asset.core_input?.trim() || null,
-      remarks: asset.remarks?.trim() || null,
-      verified_by: asset.verified_by?.trim() || null,
-      reasons_of_replacement: asset.reasons_of_replacement?.trim() || null,
-      replacement_brand: asset.replacement_brand?.trim() || null,
-      replacement_model: asset.replacement_model?.trim() || null,
-      replacement_description: asset.replacement_description?.trim() || null,
+      // Required equipment fields - ensure non-empty
+      name: ensureString(asset.name, 'Equipment'),
+      brand: ensureString(asset.brand, 'Unknown Brand'),
+      model: ensureString(asset.model, 'Unknown Model'),
+      type: ensureString(asset.type, 'Equipment'),
       
-      // Standardize dates
+      // Optional fields - trim or null
+      union_nttn_person_name: asset.union_nttn_person_name?.toString().trim() || null,
+      union_nttn_contact_number: asset.union_nttn_contact_number?.toString().trim() || null,
+      description: asset.description?.toString().trim() || null,
+      core_input: asset.core_input?.toString().trim() || null,
+      remarks: asset.remarks?.toString().trim() || null,
+      verified_by: asset.verified_by?.toString().trim() || null,
+      reasons_of_replacement: asset.reasons_of_replacement?.toString().trim() || null,
+      replacement_brand: asset.replacement_brand?.toString().trim() || null,
+      replacement_model: asset.replacement_model?.toString().trim() || null,
+      replacement_description: asset.replacement_description?.toString().trim() || null,
+      
+      // Required dates - standardize or set defaults
       date_of_installation: standardizeDate(asset.date_of_installation) || new Date().toISOString().split('T')[0],
-      end_of_life: standardizeDate(asset.end_of_life) || (() => {
+      end_of_life: (() => {
+        const eol = standardizeDate(asset.end_of_life);
+        if (eol) return eol;
+        
+        // Calculate EOL from installation date (5 years)
         const installDate = standardizeDate(asset.date_of_installation);
         if (installDate) {
           const eolDate = new Date(installDate);
           eolDate.setFullYear(eolDate.getFullYear() + 5);
           return eolDate.toISOString().split('T')[0];
         }
-        return new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString().split('T')[0];
+        
+        // Default: 5 years from today
+        const defaultEol = new Date();
+        defaultEol.setFullYear(defaultEol.getFullYear() + 5);
+        return defaultEol.toISOString().split('T')[0];
       })(),
-      replacement_date: standardizeDate(asset.replacement_date),
       
-      // Set default values for required fields
-      qty: asset.qty || 1,
-      replacement_times: asset.replacement_times ?? 0,
-      replacement_qty: asset.replacement_qty || null,
-      status: asset.status || 'Active',
-      type: asset.type || 'Equipment',
+      // Optional date
+      replacement_date: standardizeDate(asset.replacement_date) || null,
+      
+      // Required numbers with defaults
+      qty: parseNumber(asset.qty, 1),
+      replacement_times: parseNumber(asset.replacement_times, 0),
+      
+      // Optional numbers
+      replacement_qty: asset.replacement_qty ? parseNumber(asset.replacement_qty) : null,
+      
+      // Required status
+      status: ensureString(asset.status, 'Active'),
     };
     
     // Re-validate the fixed asset
