@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Asset } from "@/types/asset";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X } from "lucide-react";
-import { ImportRowResult } from "@/utils/importUtils";
+import { ImportRowResult, ColumnSuggestion } from "@/utils/importUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ interface ImportPreviewDialogProps {
   onConfirm: () => void;
   importMode: 'insert' | 'update' | 'upsert';
   onRowsUpdate: (updatedRows: ImportRowResult[]) => void;
+  missingColumns?: string[];
+  columnSuggestions?: ColumnSuggestion[];
 }
 
 export function ImportPreviewDialog({ 
@@ -27,7 +29,9 @@ export function ImportPreviewDialog({
   rowResults, 
   onConfirm,
   importMode,
-  onRowsUpdate
+  onRowsUpdate,
+  missingColumns = [],
+  columnSuggestions = []
 }: ImportPreviewDialogProps) {
   const [editingCell, setEditingCell] = useState<{ rowNumber: number; field: string } | null>(null);
   const [editValue, setEditValue] = useState<string>("");
@@ -201,6 +205,43 @@ export function ImportPreviewDialog({
         </DialogHeader>
 
         <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
+          {(missingColumns.length > 0 || columnSuggestions.length > 0) && (
+            <Alert variant="default" className="flex-shrink-0 border-amber-200 bg-amber-50">
+              <AlertCircle className="h-4 w-4 text-amber-600" />
+              <AlertDescription>
+                <strong className="text-amber-900">Column Header Issues Detected</strong>
+                {missingColumns.length > 0 && (
+                  <div className="mt-2">
+                    <p className="text-sm text-amber-800 font-medium">Missing required columns:</p>
+                    <ul className="list-disc list-inside mt-1 text-sm text-amber-700">
+                      {missingColumns.map(col => (
+                        <li key={col}><code className="bg-amber-100 px-1 py-0.5 rounded text-xs">{col}</code></li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {columnSuggestions.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-sm text-amber-800 font-medium">Suggested corrections for misspelled columns:</p>
+                    <ul className="list-none mt-1 text-sm text-amber-700 space-y-1">
+                      {columnSuggestions.map((suggestion, idx) => (
+                        <li key={idx} className="flex items-center gap-2">
+                          <code className="bg-red-100 px-1 py-0.5 rounded text-xs line-through">{suggestion.found}</code>
+                          <span>→</span>
+                          <code className="bg-green-100 px-1 py-0.5 rounded text-xs">{suggestion.suggested}</code>
+                          <span className="text-xs text-amber-600">({suggestion.similarity}% match)</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <p className="mt-3 text-sm text-amber-800">
+                  Please update your Excel file with the correct column names and try importing again.
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+          
           {hasErrors && (
             <Alert variant="destructive" className="flex-shrink-0">
               <XCircle className="h-4 w-4" />
