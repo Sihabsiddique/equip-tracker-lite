@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,11 +8,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { loginSchema, signUpSchema } from '@/lib/validations';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { Badge } from '@/components/ui/badge';
+import { Tables } from '@/integrations/supabase/types';
 
 export default function Auth() {
-  const { signIn, signUp, user } = useAuth();
+  const { signIn, signUp, signUpWithInvitation, user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
+  const [invitation, setInvitation] = useState<Tables<'invitations'> | null>(null);
 
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
@@ -30,6 +35,39 @@ export default function Auth() {
       navigate('/');
     }
   }, [user, navigate]);
+
+  useEffect(() => {
+    const token = searchParams.get('token');
+    if (token) {
+      validateInvitation(token);
+    }
+  }, [searchParams]);
+
+  const validateInvitation = async (token: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('invitations')
+        .select('*')
+        .eq('token', token)
+        .eq('used', false)
+        .gt('expires_at', new Date().toISOString())
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (!data) {
+        toast.error('Invalid or expired invitation link');
+        return;
+      }
+
+      setInvitation(data);
+      setSignupEmail(data.email);
+      toast.success(`Invitation found! You'll be registered as ${data.role}`);
+    } catch (error) {
+      console.error('Error validating invitation:', error);
+      toast.error('Failed to validate invitation');
+    }
+  };
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +118,13 @@ export default function Auth() {
     }
 
     setIsLoading(true);
-    await signUp(signupEmail, signupPassword, signupFullName);
+    
+    if (invitation) {
+      await signUpWithInvitation(signupEmail, signupPassword, signupFullName, invitation);
+    } else {
+      await signUp(signupEmail, signupPassword, signupFullName);
+    }
+    
     setIsLoading(false);
   };
 
@@ -90,13 +134,13 @@ export default function Auth() {
         <CardHeader>
           <CardTitle className="text-2xl text-center">Equipment Inventory System</CardTitle>
           <CardDescription className="text-center">
-            Sign in to manage equipment inventory
+            {invitation ? `You've been invited to join as ${invitation.role}` : 'Sign in to manage equipment inventory'}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="login" className="w-full">
+          <Tabs defaultValue={invitation ? "signup" : "login"} className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
+              <TabsTrigger value="login" disabled={!!invitation}>Login</TabsTrigger>
               <TabsTrigger value="signup">Sign Up</TabsTrigger>
             </TabsList>
             
@@ -137,6 +181,13 @@ export default function Auth() {
             
             <TabsContent value="signup">
               <form onSubmit={handleSignUp} className="space-y-4">
+                {invitation && (
+                  <div className="bg-muted p-3 rounded-md">
+                    <p className="text-sm text-muted-foreground">
+                      Role assigned: <Badge variant="secondary">{invitation.role}</Badge>
+                    </p>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="signup-name">Full Name</Label>
                   <Input
@@ -159,6 +210,7 @@ export default function Auth() {
                     placeholder="you@example.com"
                     value={signupEmail}
                     onChange={(e) => setSignupEmail(e.target.value)}
+                    disabled={!!invitation}
                     required
                   />
                   {signupErrors.email && (

@@ -3,12 +3,14 @@ import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Tables } from '@/integrations/supabase/types';
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
+  signUpWithInvitation: (email: string, password: string, fullName: string, invitation: Tables<'invitations'>) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
   loading: boolean;
 }
@@ -89,6 +91,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error };
   };
 
+  const signUpWithInvitation = async (email: string, password: string, fullName: string, invitation: Tables<'invitations'>) => {
+    const redirectUrl = `${window.location.origin}/`;
+    
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: redirectUrl,
+        data: {
+          full_name: fullName,
+        },
+      },
+    });
+    
+    if (error) {
+      toast.error('Unable to create account. Please try again or contact support.');
+      if (import.meta.env.DEV) {
+        console.error('Sign up error:', error.message);
+      }
+      return { error };
+    }
+
+    if (!data.user) {
+      toast.error('Failed to create account');
+      return { error: new Error('No user data returned') };
+    }
+
+    // Assign role to the new user
+    const { error: roleError } = await supabase
+      .from('user_roles')
+      .insert({
+        user_id: data.user.id,
+        role: invitation.role,
+      });
+
+    if (roleError) {
+      toast.error('Account created but failed to assign role');
+      if (import.meta.env.DEV) {
+        console.error('Role assignment error:', roleError.message);
+      }
+      return { error: roleError };
+    }
+
+    // Mark invitation as used
+    await supabase
+      .from('invitations')
+      .update({ used: true })
+      .eq('id', invitation.id);
+
+    toast.success(`Account created successfully with ${invitation.role} role`);
+    navigate('/');
+    
+    return { error: null };
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     toast.success('Signed out successfully');
@@ -96,7 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, signIn, signUp, signOut, loading }}>
+    <AuthContext.Provider value={{ user, session, signIn, signUp, signUpWithInvitation, signOut, loading }}>
       {children}
     </AuthContext.Provider>
   );

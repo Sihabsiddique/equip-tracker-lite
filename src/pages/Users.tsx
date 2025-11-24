@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { useUserRole } from '@/hooks/useUserRole';
-import { Shield, ShieldCheck, User, Trash2, UserPlus } from 'lucide-react';
+import { Shield, ShieldCheck, User, Trash2, UserPlus, Mail, Copy, Clock } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +18,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import InvitationModal from '@/components/users/InvitationModal';
+import { Tables } from '@/integrations/supabase/types';
 
 interface Profile {
   id: string;
@@ -32,9 +34,13 @@ interface UserWithRole extends Profile {
 
 export default function Users() {
   const [users, setUsers] = useState<UserWithRole[]>([]);
+  const [invitations, setInvitations] = useState<Tables<'invitations'>[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<UserWithRole | null>(null);
+  const [invitationModalOpen, setInvitationModalOpen] = useState(false);
+  const [deleteInvitationDialogOpen, setDeleteInvitationDialogOpen] = useState(false);
+  const [invitationToDelete, setInvitationToDelete] = useState<Tables<'invitations'> | null>(null);
   // Client-side check for UX only - actual security enforced by RLS policies
   // RLS policies on user_roles and profiles tables prevent unauthorized access
   const { isAdmin, role: currentUserRole } = useUserRole();
@@ -42,6 +48,7 @@ export default function Users() {
   useEffect(() => {
     if (isAdmin) {
       fetchUsers();
+      fetchInvitations();
     }
   }, [isAdmin]);
 
@@ -74,6 +81,22 @@ export default function Users() {
 
     setUsers(usersWithRoles);
     setLoading(false);
+  };
+
+  const fetchInvitations = async () => {
+    const { data, error } = await supabase
+      .from('invitations')
+      .select('*')
+      .eq('used', false)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching invitations:', error);
+      return;
+    }
+
+    setInvitations(data || []);
   };
 
   const handleRoleChange = async (userId: string, newRole: string) => {
@@ -127,6 +150,39 @@ export default function Users() {
   const confirmDeleteUser = (user: UserWithRole) => {
     setUserToDelete(user);
     setDeleteDialogOpen(true);
+  };
+
+  const handleCopyInvitationLink = (token: string) => {
+    const link = `${window.location.origin}/auth?token=${token}`;
+    navigator.clipboard.writeText(link);
+    toast.success('Invitation link copied to clipboard');
+  };
+
+  const confirmDeleteInvitation = (invitation: Tables<'invitations'>) => {
+    setInvitationToDelete(invitation);
+    setDeleteInvitationDialogOpen(true);
+  };
+
+  const handleDeleteInvitation = async () => {
+    if (!invitationToDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from('invitations')
+        .delete()
+        .eq('id', invitationToDelete.id);
+
+      if (error) throw error;
+
+      toast.success('Invitation deleted successfully');
+      fetchInvitations();
+    } catch (error) {
+      console.error('Error deleting invitation:', error);
+      toast.error('Failed to delete invitation');
+    } finally {
+      setDeleteInvitationDialogOpen(false);
+      setInvitationToDelete(null);
+    }
   };
 
   const getRoleIcon = (role: string | null) => {
@@ -184,6 +240,10 @@ export default function Users() {
           <h2 className="text-3xl font-bold text-foreground">User Management</h2>
           <p className="text-muted-foreground">Manage user roles and permissions</p>
         </div>
+        <Button onClick={() => setInvitationModalOpen(true)}>
+          <UserPlus className="h-4 w-4 mr-2" />
+          Invite User
+        </Button>
       </div>
 
       <Card>
@@ -256,6 +316,76 @@ export default function Users() {
         </CardContent>
       </Card>
 
+      {invitations.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending Invitations ({invitations.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead>Expires</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invitations.map((invitation) => (
+                    <TableRow key={invitation.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <Mail className="h-4 w-4 text-muted-foreground" />
+                          {invitation.email}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={getRoleBadgeVariant(invitation.role)}>
+                          {invitation.role}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                          <Clock className="h-4 w-4" />
+                          {new Date(invitation.expires_at).toLocaleDateString()}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleCopyInvitationLink(invitation.token)}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => confirmDeleteInvitation(invitation)}
+                            className="hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <InvitationModal
+        open={invitationModalOpen}
+        onOpenChange={setInvitationModalOpen}
+        onInvitationSent={fetchInvitations}
+      />
+
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -272,6 +402,27 @@ export default function Users() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete User
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteInvitationDialogOpen} onOpenChange={setDeleteInvitationDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Invitation</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the invitation for <span className="font-semibold">{invitationToDelete?.email}</span>? 
+              This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteInvitation}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Invitation
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
