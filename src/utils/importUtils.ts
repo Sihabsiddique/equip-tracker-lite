@@ -14,6 +14,12 @@ export interface ImportRowResult {
   errors: RowValidationError[];
 }
 
+export interface ColumnSuggestion {
+  found: string;
+  suggested: string;
+  similarity: number;
+}
+
 export interface ImportResult {
   success: boolean;
   rows?: ImportRowResult[];
@@ -21,9 +27,112 @@ export interface ImportResult {
   errors?: string[];
   validCount?: number;
   invalidCount?: number;
+  missingColumns?: string[];
+  columnSuggestions?: ColumnSuggestion[];
 }
 
 export type ImportMode = 'insert' | 'update' | 'upsert';
+
+// Required column names for import
+const REQUIRED_COLUMNS = [
+  'Division',
+  'District',
+  'Upazila',
+  'Union',
+  'PoP Location',
+  'Name',
+  'Brand',
+  'Model',
+  'Qty',
+  'Date of Installation',
+  'End of life'
+];
+
+// Optional columns
+const OPTIONAL_COLUMNS = [
+  'Union NTTN Person Name',
+  'Union NTTN Contact Number',
+  'Description',
+  'Core Input',
+  'Remarks',
+  'Replacement Date',
+  'Replacement Times',
+  'Reasons of Replacement',
+  'Verifyed by CA/IE'
+];
+
+// Calculate Levenshtein distance for fuzzy matching
+function levenshteinDistance(str1: string, str2: string): number {
+  const len1 = str1.length;
+  const len2 = str2.length;
+  const matrix: number[][] = [];
+
+  for (let i = 0; i <= len1; i++) {
+    matrix[i] = [i];
+  }
+
+  for (let j = 0; j <= len2; j++) {
+    matrix[0][j] = j;
+  }
+
+  for (let i = 1; i <= len1; i++) {
+    for (let j = 1; j <= len2; j++) {
+      const cost = str1[i - 1].toLowerCase() === str2[j - 1].toLowerCase() ? 0 : 1;
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+    }
+  }
+
+  return matrix[len1][len2];
+}
+
+// Find column suggestions for misspelled or missing columns
+function findColumnSuggestions(actualColumns: string[], expectedColumns: string[]): ColumnSuggestion[] {
+  const suggestions: ColumnSuggestion[] = [];
+  const allExpectedColumns = [...REQUIRED_COLUMNS, ...OPTIONAL_COLUMNS];
+
+  actualColumns.forEach(actualCol => {
+    const normalizedActual = actualCol.trim();
+    
+    // Skip if it's already a valid column
+    if (allExpectedColumns.includes(normalizedActual)) {
+      return;
+    }
+
+    // Skip common system columns
+    if (normalizedActual === 'SL' || normalizedActual.includes('.')) {
+      return;
+    }
+
+    // Find the closest match
+    let bestMatch = '';
+    let bestSimilarity = 0;
+
+    expectedColumns.forEach(expectedCol => {
+      const distance = levenshteinDistance(normalizedActual, expectedCol);
+      const maxLen = Math.max(normalizedActual.length, expectedCol.length);
+      const similarity = 1 - distance / maxLen;
+
+      if (similarity > bestSimilarity && similarity > 0.6) { // 60% similarity threshold
+        bestMatch = expectedCol;
+        bestSimilarity = similarity;
+      }
+    });
+
+    if (bestMatch) {
+      suggestions.push({
+        found: normalizedActual,
+        suggested: bestMatch,
+        similarity: Math.round(bestSimilarity * 100)
+      });
+    }
+  });
+
+  return suggestions;
+}
 
 // Helper function to parse ordinal numbers (1st, 2nd, 3rd, etc.) to integers
 function parseOrdinalToNumber(value: any): number | null {
@@ -107,6 +216,17 @@ export function importFromExcel(file: File): Promise<ImportResult> {
         const sheetName = workbook.SheetNames[0];
         const worksheet = workbook.Sheets[sheetName];
         const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        // Extract actual column names from the first row
+        const actualColumns = jsonData.length > 0 ? Object.keys(jsonData[0]) : [];
+        
+        // Check for missing required columns
+        const missingColumns = REQUIRED_COLUMNS.filter(
+          reqCol => !actualColumns.some(col => col.trim() === reqCol)
+        );
+
+        // Find suggestions for misspelled columns
+        const columnSuggestions = findColumnSuggestions(actualColumns, REQUIRED_COLUMNS);
 
         const errors: string[] = [];
         const rowResults: ImportRowResult[] = [];
@@ -215,7 +335,9 @@ export function importFromExcel(file: File): Promise<ImportResult> {
             rows: rowResults,
             data: validAssets,
             validCount,
-            invalidCount
+            invalidCount,
+            missingColumns: missingColumns.length > 0 ? missingColumns : undefined,
+            columnSuggestions: columnSuggestions.length > 0 ? columnSuggestions : undefined
           });
         }
       } catch (error) {

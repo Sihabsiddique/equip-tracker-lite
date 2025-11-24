@@ -73,6 +73,8 @@ export default function Assets() {
   const [showImportPreview, setShowImportPreview] = useState(false);
   const [rowResults, setRowResults] = useState<any[]>([]);
   const [validAssets, setValidAssets] = useState<Partial<Asset>[]>([]);
+  const [missingColumns, setMissingColumns] = useState<string[]>([]);
+  const [columnSuggestions, setColumnSuggestions] = useState<any[]>([]);
   const [importProgress, setImportProgress] = useState(0);
   const [importTotal, setImportTotal] = useState(0);
   const [isImporting, setIsImporting] = useState(false);
@@ -283,6 +285,8 @@ export default function Assets() {
       
       setRowResults(result.rows);
       setValidAssets(result.data || []);
+      setMissingColumns(result.missingColumns || []);
+      setColumnSuggestions(result.columnSuggestions || []);
       setShowImportPreview(true);
     } catch (error) {
       toast.dismiss(loadingToast);
@@ -654,11 +658,15 @@ export default function Assets() {
           if (!open) {
             setRowResults([]);
             setValidAssets([]);
+            setMissingColumns([]);
+            setColumnSuggestions([]);
           }
         }}
         rowResults={rowResults}
         onConfirm={handleConfirmImport}
         importMode={importMode}
+        missingColumns={missingColumns}
+        columnSuggestions={columnSuggestions}
         onRowsUpdate={(updatedRows) => {
           setRowResults(updatedRows);
           // Update valid assets list
