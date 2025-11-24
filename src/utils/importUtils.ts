@@ -2,10 +2,25 @@ import * as XLSX from 'xlsx';
 import { Asset } from '@/types/asset';
 import { assetSchema } from '@/lib/validations';
 
+export interface RowValidationError {
+  field: string;
+  message: string;
+}
+
+export interface ImportRowResult {
+  rowNumber: number;
+  data: Partial<Asset>;
+  isValid: boolean;
+  errors: RowValidationError[];
+}
+
 export interface ImportResult {
   success: boolean;
+  rows?: ImportRowResult[];
   data?: Partial<Asset>[];
   errors?: string[];
+  validCount?: number;
+  invalidCount?: number;
 }
 
 export type ImportMode = 'insert' | 'update' | 'upsert';
@@ -94,8 +109,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
         const jsonData = XLSX.utils.sheet_to_json(worksheet);
 
         const errors: string[] = [];
-        const validationErrors: string[] = [];
-        const assets: Partial<Asset>[] = [];
+        const rowResults: ImportRowResult[] = [];
+        const validAssets: Partial<Asset>[] = [];
 
         jsonData.forEach((row: any, index: number) => {
           const rowNum = index + 2; // +2 because Excel is 1-indexed and has header row
@@ -168,20 +183,44 @@ export function importFromExcel(file: File): Promise<ImportResult> {
           // Validate using zod schema
           const validation = assetSchema.safeParse(asset);
           
+          const rowErrors: RowValidationError[] = [];
+          
           if (!validation.success) {
-            const rowErrors = validation.error.errors.map(e => `${e.path.join('.')}: ${e.message}`);
-            validationErrors.push(`Row ${rowNum}: ${rowErrors.join(', ')}`);
+            rowErrors.push(...validation.error.errors.map(e => ({
+              field: e.path.join('.'),
+              message: e.message
+            })));
+            
+            rowResults.push({
+              rowNumber: rowNum,
+              data: asset,
+              isValid: false,
+              errors: rowErrors
+            });
           } else {
-            assets.push(validation.data);
+            rowResults.push({
+              rowNumber: rowNum,
+              data: validation.data,
+              isValid: true,
+              errors: []
+            });
+            validAssets.push(validation.data);
           }
         });
 
-        const allErrors = [...errors, ...validationErrors];
+        const validCount = rowResults.filter(r => r.isValid).length;
+        const invalidCount = rowResults.filter(r => !r.isValid).length;
         
-        if (allErrors.length > 0) {
-          resolve({ success: false, errors: allErrors });
+        if (errors.length > 0) {
+          resolve({ success: false, errors });
         } else {
-          resolve({ success: true, data: assets });
+          resolve({ 
+            success: true, 
+            rows: rowResults,
+            data: validAssets,
+            validCount,
+            invalidCount
+          });
         }
       } catch (error) {
         resolve({
