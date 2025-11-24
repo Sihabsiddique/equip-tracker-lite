@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { assetSchema } from "@/lib/validations";
 import {
   Dialog,
@@ -71,6 +72,9 @@ export default function Assets() {
   const [showImportModeDialog, setShowImportModeDialog] = useState(false);
   const [showImportPreview, setShowImportPreview] = useState(false);
   const [previewData, setPreviewData] = useState<Partial<Asset>[]>([]);
+  const [importProgress, setImportProgress] = useState(0);
+  const [importTotal, setImportTotal] = useState(0);
+  const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -287,7 +291,10 @@ export default function Assets() {
 
   const handleConfirmImport = async () => {
     setShowImportPreview(false);
-    const loadingToast = toast.loading("Importing assets...");
+    setIsImporting(true);
+    setImportProgress(0);
+    setImportTotal(previewData.length);
+    const loadingToast = toast.loading("Importing assets... (0/" + previewData.length + ")");
 
     try {
       let successCount = 0;
@@ -329,7 +336,13 @@ export default function Assets() {
         }
       } else if (importMode === 'update' || importMode === 'upsert') {
         // Process each asset individually for update/upsert
-        for (const asset of previewData) {
+        for (let i = 0; i < previewData.length; i++) {
+          const asset = previewData[i];
+          
+          // Update progress
+          setImportProgress(i + 1);
+          toast.loading(`Importing assets... (${i + 1}/${previewData.length})`, { id: loadingToast });
+          
           // Find existing asset based on unique fields
           const { data: existingAssets } = await supabase
             .from('assets')
@@ -418,6 +431,11 @@ export default function Assets() {
         console.error('Error importing assets:', error);
       }
       toast.error("Failed to import assets");
+    } finally {
+      setPreviewData([]);
+      setIsImporting(false);
+      setImportProgress(0);
+      setImportTotal(0);
     }
   };
 
@@ -626,6 +644,32 @@ export default function Assets() {
         onConfirm={handleConfirmImport}
         importMode={importMode}
       />
+
+      {/* Import Progress Dialog */}
+      <Dialog open={isImporting} onOpenChange={() => {}}>
+        <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <DialogTitle>Importing Assets</DialogTitle>
+            <DialogDescription>
+              Please wait while we import your assets. Do not close this window.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Progress</span>
+                <span className="font-medium">{importProgress} / {importTotal}</span>
+              </div>
+              <Progress value={(importProgress / importTotal) * 100} />
+            </div>
+            <p className="text-sm text-center text-muted-foreground">
+              {importProgress === importTotal && importTotal > 0
+                ? "Finalizing import..."
+                : `Processing asset ${importProgress} of ${importTotal}...`}
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
