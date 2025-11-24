@@ -473,6 +473,125 @@ export function exportValidationErrors(rowResults: ImportRowResult[]) {
   document.body.removeChild(link);
 }
 
+// Helper function to capitalize each word in a string
+function capitalizeWords(str: string | undefined): string | undefined {
+  if (!str) return str;
+  return str
+    .trim()
+    .split(' ')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
+// Helper function to standardize date format
+function standardizeDate(dateStr: string | null | undefined): string | null {
+  if (!dateStr) return null;
+  
+  const str = dateStr.toString().trim();
+  
+  // Already in YYYY-MM-DD format
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+  
+  // Handle M/D/YY or M/D/YYYY format
+  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(str)) {
+    const parts = str.split('/');
+    const month = parts[0].padStart(2, '0');
+    const day = parts[1].padStart(2, '0');
+    let year = parts[2];
+    
+    if (year.length === 2) {
+      year = '20' + year;
+    }
+    
+    return `${year}-${month}-${day}`;
+  }
+  
+  // Try parsing as date object
+  const date = new Date(str);
+  if (!isNaN(date.getTime())) {
+    return date.toISOString().split('T')[0];
+  }
+  
+  return null;
+}
+
+export function autoFixRows(rowResults: ImportRowResult[]): ImportRowResult[] {
+  return rowResults.map(row => {
+    if (row.isValid) return row; // Skip already valid rows
+    
+    const asset = row.data;
+    
+    // Apply auto-fixes
+    const fixedAsset: Partial<Asset> = {
+      // Trim and capitalize location fields
+      division: capitalizeWords(asset.division?.trim()) || asset.division,
+      district: capitalizeWords(asset.district?.trim()) || asset.district,
+      upazila: capitalizeWords(asset.upazila?.trim()) || asset.upazila,
+      union_name: capitalizeWords(asset.union_name?.trim()) || asset.union_name,
+      
+      // Trim other string fields
+      pop_location: asset.pop_location?.trim() || 'N/A',
+      union_nttn_person_name: asset.union_nttn_person_name?.trim() || null,
+      union_nttn_contact_number: asset.union_nttn_contact_number?.trim() || null,
+      name: asset.name?.trim() || asset.name,
+      brand: asset.brand?.trim() || asset.brand,
+      model: asset.model?.trim() || asset.model,
+      description: asset.description?.trim() || null,
+      core_input: asset.core_input?.trim() || null,
+      remarks: asset.remarks?.trim() || null,
+      verified_by: asset.verified_by?.trim() || null,
+      reasons_of_replacement: asset.reasons_of_replacement?.trim() || null,
+      replacement_brand: asset.replacement_brand?.trim() || null,
+      replacement_model: asset.replacement_model?.trim() || null,
+      replacement_description: asset.replacement_description?.trim() || null,
+      
+      // Standardize dates
+      date_of_installation: standardizeDate(asset.date_of_installation) || new Date().toISOString().split('T')[0],
+      end_of_life: standardizeDate(asset.end_of_life) || (() => {
+        const installDate = standardizeDate(asset.date_of_installation);
+        if (installDate) {
+          const eolDate = new Date(installDate);
+          eolDate.setFullYear(eolDate.getFullYear() + 5);
+          return eolDate.toISOString().split('T')[0];
+        }
+        return new Date(new Date().setFullYear(new Date().getFullYear() + 5)).toISOString().split('T')[0];
+      })(),
+      replacement_date: standardizeDate(asset.replacement_date),
+      
+      // Set default values for required fields
+      qty: asset.qty || 1,
+      replacement_times: asset.replacement_times ?? 0,
+      replacement_qty: asset.replacement_qty || null,
+      status: asset.status || 'Active',
+      type: asset.type || 'Equipment',
+    };
+    
+    // Re-validate the fixed asset
+    const validation = assetSchema.safeParse(fixedAsset);
+    
+    if (validation.success) {
+      return {
+        ...row,
+        data: validation.data,
+        isValid: true,
+        errors: []
+      };
+    } else {
+      return {
+        ...row,
+        data: fixedAsset,
+        isValid: false,
+        errors: validation.error.errors.map(e => ({
+          field: e.path.join('.'),
+          message: e.message
+        }))
+      };
+    }
+  });
+}
+
 export function downloadTemplate() {
   // Match the exact format from the provided Excel file
   const headers = [
