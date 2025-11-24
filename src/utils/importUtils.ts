@@ -116,15 +116,11 @@ export function importFromExcel(file: File): Promise<ImportResult> {
           const rowNum = index + 2; // +2 because Excel is 1-indexed and has header row
 
           // Map Excel columns to asset fields (matching the actual Excel format)
-          const equipmentName = row['Name']?.toString().trim();
+          const equipmentName = row['Name']?.toString().trim() || '';
           
-          // Skip completely empty rows (no division, district, or equipment name)
-          if (!row['Division'] && !row['District'] && !equipmentName) {
-            return;
-          }
-
-          // Skip rows that don't have equipment data (placeholder rows)
-          if (!equipmentName) {
+          // Skip ONLY completely empty rows (all fields are missing)
+          const hasAnyData = Object.values(row).some(val => val !== null && val !== undefined && val !== '');
+          if (!hasAnyData) {
             return;
           }
           
