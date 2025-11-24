@@ -605,7 +605,6 @@ export default function Assets() {
         onUnionChange={setSelectedUnion}
         selectedType={selectedType}
         onTypeChange={setSelectedType}
-        assets={assets}
       />
 
       {selectedAssetIds.length > 0 && isAdmin && (
@@ -637,11 +636,11 @@ export default function Assets() {
 
       <AssetTable
         assets={filteredAssets}
-        loading={loading}
         onView={handleView}
         onEdit={handleEdit}
         onDelete={handleDelete}
-        selectedAssetIds={selectedAssetIds}
+        onBulkDelete={handleBulkDeleteClick}
+        selectedIds={selectedAssetIds}
         onSelectionChange={setSelectedAssetIds}
       />
 
