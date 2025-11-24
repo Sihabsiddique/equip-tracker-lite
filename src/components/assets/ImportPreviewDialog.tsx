@@ -4,13 +4,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Asset } from "@/types/asset";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X } from "lucide-react";
-import { ImportRowResult, ColumnSuggestion } from "@/utils/importUtils";
+import { CheckCircle2, AlertCircle, XCircle, AlertTriangle, Edit2, Check, X, Download } from "lucide-react";
+import { ImportRowResult, ColumnSuggestion, downloadCorrectedTemplate } from "@/utils/importUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { assetSchema } from "@/lib/validations";
+import { toast } from "sonner";
 
 interface ImportPreviewDialogProps {
   open: boolean;
@@ -235,9 +236,25 @@ export function ImportPreviewDialog({
                     </ul>
                   </div>
                 )}
-                <p className="mt-3 text-sm text-amber-800">
-                  Please update your Excel file with the correct column names and try importing again.
-                </p>
+                <div className="mt-3 flex items-start gap-2">
+                  <p className="text-sm text-amber-800 flex-1">
+                    Please update your Excel file with the correct column names and try importing again.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      downloadCorrectedTemplate();
+                      toast.success("Downloaded corrected template", {
+                        description: "Use this template with the correct column headers"
+                      });
+                    }}
+                    className="flex-shrink-0 bg-white hover:bg-amber-50 border-amber-300 text-amber-900"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Corrected Template
+                  </Button>
+                </div>
               </AlertDescription>
             </Alert>
           )}
