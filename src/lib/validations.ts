@@ -79,8 +79,9 @@ export const assetSchema = z.object({
     .min(1, 'Installation date is required'),
   end_of_life: z.string()
     .min(1, 'End of life date is required'),
-  type: z.string()
-    .min(1, 'Type is required'),
+  type: z.enum(['Replacement', 'New Installation'], {
+    errorMap: () => ({ message: 'Type must be either "Replacement" or "New Installation"' }),
+  }),
   status: z.string()
     .min(1, 'Status is required'),
   remarks: z.string()
