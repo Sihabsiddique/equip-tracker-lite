@@ -6,6 +6,7 @@ import { AssetFilters } from "@/components/assets/AssetFilters";
 import { AssetFormModal } from "@/components/assets/AssetFormModal";
 import { EOLAlert } from "@/components/assets/EOLAlert";
 import { ImportPreviewDialog } from "@/components/assets/ImportPreviewDialog";
+import { ImportSummaryDialog, ImportSummary, AssetUpdate, FieldChange } from "@/components/assets/ImportSummaryDialog";
 import { exportToCSV, exportToExcel } from "@/utils/exportUtils";
 import { importFromExcel, downloadTemplate, ImportRowResult } from "@/utils/importUtils";
 import { toast } from "sonner";
@@ -52,6 +53,13 @@ export default function Assets() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
+  const [showImportSummary, setShowImportSummary] = useState(false);
+  const [importSummary, setImportSummary] = useState<ImportSummary>({
+    inserted: 0,
+    updated: 0,
+    failed: 0,
+    assetUpdates: []
+  });
 
   useEffect(() => {
     fetchAssets();
@@ -400,6 +408,9 @@ export default function Assets() {
           });
         }
       } else if (importMode === 'update' || importMode === 'upsert') {
+        // Track detailed changes
+        const assetUpdates: AssetUpdate[] = [];
+        
         // Process each valid asset individually for update/upsert
         for (let i = 0; i < validAssets.length; i++) {
           const asset = validAssets[i];
@@ -408,10 +419,10 @@ export default function Assets() {
           setImportProgress(i + 1);
           toast.loading(`Importing assets... (${i + 1}/${validAssets.length})`, { id: loadingToast });
           
-          // Find existing asset based on unique fields
+          // Find existing asset based on unique fields - fetch full data for comparison
           const { data: existingAssets } = await supabase
             .from('assets')
-            .select('id')
+            .select('*')
             .eq('division', asset.division!)
             .eq('district', asset.district!)
             .eq('upazila', asset.upazila!)
@@ -419,53 +430,84 @@ export default function Assets() {
             .eq('name', asset.name!);
 
           if (existingAssets && existingAssets.length > 0) {
-            // Asset exists - update it
+            // Asset exists - compare and track changes
+            const existingAsset = existingAssets[0];
             const { id, created_by, created_at, ...updateData } = asset as any;
             
-            const { error: updateError } = await supabase
-              .from('assets')
-              .update({
-                ...updateData,
-                replacement_date: asset.replacement_date || null,
-              })
-              .eq('id', existingAssets[0].id);
+            // Track field changes
+            const changes: FieldChange[] = [];
+            const fieldsToCompare = Object.keys(updateData);
+            
+            fieldsToCompare.forEach(field => {
+              const oldValue = existingAsset[field as keyof typeof existingAsset];
+              const newValue = updateData[field];
+              
+              // Compare values (handle null/undefined equivalence)
+              const oldNormalized = oldValue === null || oldValue === undefined ? null : oldValue;
+              const newNormalized = newValue === null || newValue === undefined ? null : newValue;
+              
+              if (oldNormalized !== newNormalized && String(oldNormalized) !== String(newNormalized)) {
+                changes.push({
+                  field,
+                  oldValue: oldNormalized,
+                  newValue: newNormalized
+                });
+              }
+            });
+            
+            // Only update if there are actual changes
+            if (changes.length > 0) {
+              const { error: updateError } = await supabase
+                .from('assets')
+                .update({
+                  ...updateData,
+                  replacement_date: asset.replacement_date || null,
+                })
+                .eq('id', existingAsset.id);
 
-            if (updateError) {
-              console.error('[Import Debug] Update error:', {
-                error: updateError,
-                message: updateError.message,
-                hint: (updateError as any).hint,
-                details: (updateError as any).details,
+              if (updateError) {
+                console.error('[Import Debug] Update error:', {
+                  error: updateError,
+                  message: updateError.message,
+                  hint: (updateError as any).hint,
+                  details: (updateError as any).details,
+                });
+                throw updateError;
+              }
+
+              assetUpdates.push({
+                assetName: asset.name!,
+                location: `${asset.division} > ${asset.district} > ${asset.upazila} > ${asset.union_name}`,
+                changes
               });
-              throw updateError;
+
+              updateCount++;
+              successCount++;
+            }
+          } else if (importMode === 'upsert') {
+            // Asset doesn't exist and mode is upsert - insert it
+            const { error: insertError } = await supabase
+              .from('assets')
+              .insert({
+                ...asset as any,
+                created_by: user?.id,
+                replacement_times: asset.replacement_times || 0,
+                replacement_date: asset.replacement_date || null,
+              });
+
+            if (insertError) {
+              console.error('[Import Debug] Upsert-insert error:', {
+                error: insertError,
+                message: insertError.message,
+                hint: (insertError as any).hint,
+                details: (insertError as any).details,
+              });
+              throw insertError;
             }
 
-            updateCount++;
+            insertCount++;
             successCount++;
-        } else if (importMode === 'upsert') {
-          // Asset doesn't exist and mode is upsert - insert it
-          const { error: insertError } = await supabase
-            .from('assets')
-            .insert({
-              ...asset as any,
-              created_by: user?.id,
-              replacement_times: asset.replacement_times || 0,
-              replacement_date: asset.replacement_date || null,
-            });
-
-          if (insertError) {
-            console.error('[Import Debug] Upsert-insert error:', {
-              error: insertError,
-              message: insertError.message,
-              hint: (insertError as any).hint,
-              details: (insertError as any).details,
-            });
-            throw insertError;
           }
-
-          insertCount++;
-          successCount++;
-        }
         }
         
         // Log bulk update/upsert operation
@@ -481,6 +523,14 @@ export default function Assets() {
             }
           });
         }
+        
+        // Set import summary data
+        setImportSummary({
+          inserted: insertCount,
+          updated: updateCount,
+          failed: 0,
+          assetUpdates
+        });
       }
 
       toast.dismiss(loadingToast);
@@ -495,6 +545,10 @@ export default function Assets() {
         toast.warning("No assets were imported. Please check your file format and ensure all required fields are filled.");
       } else {
         toast.success(message);
+        // Show detailed summary for updates
+        if (importMode === 'update' || importMode === 'upsert') {
+          setShowImportSummary(true);
+        }
       }
       fetchAssets();
     } catch (error: any) {
@@ -760,6 +814,13 @@ export default function Assets() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Import Summary Dialog */}
+      <ImportSummaryDialog
+        open={showImportSummary}
+        onOpenChange={setShowImportSummary}
+        summary={importSummary}
+      />
     </div>
   );
 }
