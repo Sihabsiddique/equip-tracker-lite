@@ -550,7 +550,13 @@ export function autoFixRows(rowResults: ImportRowResult[]): ImportRowResult[] {
       name: ensureString(asset.name, 'Equipment'),
       brand: ensureString(asset.brand, 'Unknown Brand'),
       model: ensureString(asset.model, 'Unknown Model'),
-      type: ensureString(asset.type, 'Equipment'),
+      type: (() => {
+        const typeValue = ensureString(asset.type, 'New Installation').toLowerCase();
+        // Normalize common variations to match exact constraint values
+        if (typeValue.includes('replac')) return 'Replacement';
+        if (typeValue.includes('new') || typeValue.includes('install')) return 'New Installation';
+        return 'New Installation'; // Default to New Installation
+      })(),
       
       // Optional fields - trim or null
       union_nttn_person_name: asset.union_nttn_person_name?.toString().trim() || null,
@@ -594,8 +600,13 @@ export function autoFixRows(rowResults: ImportRowResult[]): ImportRowResult[] {
       // Optional numbers
       replacement_qty: asset.replacement_qty ? parseNumber(asset.replacement_qty) : null,
       
-      // Required status
-      status: ensureString(asset.status, 'Active'),
+      // Required status - normalize to allowed values
+      status: (() => {
+        const statusValue = ensureString(asset.status, 'Active').toLowerCase();
+        if (statusValue.includes('replac')) return 'Replaced';
+        if (statusValue.includes('decom')) return 'Decommissioned';
+        return 'Active'; // Default to Active
+      })(),
     };
     
     // Re-validate the fixed asset
