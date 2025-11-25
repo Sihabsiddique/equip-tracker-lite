@@ -420,13 +420,12 @@ export default function Assets() {
 
           if (existingAssets && existingAssets.length > 0) {
             // Asset exists - update it
+            const { id, created_by, created_at, ...updateData } = asset as any;
+            
             const { error: updateError } = await supabase
               .from('assets')
               .update({
-                ...asset as any,
-                id: undefined, // Remove id from update
-                created_by: undefined, // Don't update created_by
-                created_at: undefined, // Don't update created_at
+                ...updateData,
                 replacement_date: asset.replacement_date || null,
               })
               .eq('id', existingAssets[0].id);
