@@ -1,58 +1,36 @@
-import { useState, useEffect } from "react";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { supabase } from "@/integrations/supabase/client";
-import { Asset } from "@/types/asset";
-import { toast } from "sonner";
-import ReplacementFormModal from "@/components/replacements/ReplacementFormModal";
+import { useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { toast } from 'sonner';
+import ReplacementFormModal from '@/components/replacements/ReplacementFormModal';
+import { useUserRole } from '@/hooks/useUserRole';
+import { listReplacements } from '@/lib/inventoryApi';
+import type { ReplacementRecord } from '@/types/appData';
 
 export default function Replacements() {
-  const [assets, setAssets] = useState<Asset[]>([]);
+  const { canEditAssets } = useUserRole();
+  const [replacements, setReplacements] = useState<ReplacementRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  useEffect(() => {
-    fetchAssets();
-  }, []);
-
-  const fetchAssets = async () => {
+  const fetchReplacements = async () => {
     try {
-      const { data, error } = await supabase
-        .from('assets')
-        .select('*')
-        .eq('status', 'Replaced')
-        .order('replacement_date', { ascending: false });
-
-      if (error) throw error;
-      setAssets(data || []);
+      setReplacements(await listReplacements());
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error fetching replacement assets:', error);
-      }
-      toast.error('Failed to load replacement data');
+      toast.error(error instanceof Error ? error.message : 'Failed to load replacement data');
     } finally {
       setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-muted-foreground">Loading replacements...</p>
-      </div>
-    );
-  }
+  useEffect(() => {
+    fetchReplacements();
+  }, []);
 
-  const replacementAssets = assets;
+  if (loading) {
+    return <div className="flex items-center justify-center h-full"><p className="text-muted-foreground">Loading replacements...</p></div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -61,10 +39,12 @@ export default function Replacements() {
           <h2 className="text-3xl font-bold text-foreground">Replacement Management</h2>
           <p className="text-muted-foreground">Track and manage equipment replacements</p>
         </div>
-        <Button onClick={() => setIsModalOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Record Replacement
-        </Button>
+        {canEditAssets && (
+          <Button onClick={() => setIsModalOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            Record Replacement
+          </Button>
+        )}
       </div>
 
       <div className="rounded-lg border border-border bg-card overflow-hidden">
@@ -85,36 +65,24 @@ export default function Replacements() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {replacementAssets.map((asset, index) => (
-              <TableRow key={asset.id}>
+            {replacements.map((replacement, index) => (
+              <TableRow key={replacement.id}>
                 <TableCell className="font-medium">{index + 1}</TableCell>
-                <TableCell className="font-medium">{asset.name}</TableCell>
-                <TableCell>{asset.brand}</TableCell>
-                <TableCell>{asset.model}</TableCell>
-                <TableCell>{asset.replacement_brand || "N/A"}</TableCell>
-                <TableCell>{asset.replacement_model || "N/A"}</TableCell>
-                <TableCell className="text-right">{asset.replacement_qty || 0}</TableCell>
-                <TableCell>
-                  {asset.replacement_date
-                    ? new Date(asset.replacement_date).toLocaleDateString()
-                    : "N/A"}
-                </TableCell>
-                <TableCell>
-                  <div className="max-w-xs truncate">
-                    {asset.reasons_of_replacement || "N/A"}
-                  </div>
-                </TableCell>
-                <TableCell>{asset.verified_by || "N/A"}</TableCell>
-                <TableCell>
-                  <div className="max-w-xs truncate">{asset.remarks || "N/A"}</div>
-                </TableCell>
+                <TableCell className="font-medium">{replacement.name}</TableCell>
+                <TableCell>{replacement.original_brand}</TableCell>
+                <TableCell>{replacement.original_model}</TableCell>
+                <TableCell>{replacement.replacement_brand}</TableCell>
+                <TableCell>{replacement.replacement_model}</TableCell>
+                <TableCell className="text-right">{replacement.replacement_qty}</TableCell>
+                <TableCell>{new Date(replacement.replacement_date).toLocaleDateString()}</TableCell>
+                <TableCell><div className="max-w-xs truncate">{replacement.reasons_of_replacement}</div></TableCell>
+                <TableCell>{replacement.verified_by || 'N/A'}</TableCell>
+                <TableCell><div className="max-w-xs truncate">{replacement.remarks || 'N/A'}</div></TableCell>
               </TableRow>
             ))}
-            {replacementAssets.length === 0 && (
+            {replacements.length === 0 && (
               <TableRow>
-                <TableCell colSpan={11} className="text-center text-muted-foreground py-8">
-                  No replacement records found
-                </TableCell>
+                <TableCell colSpan={11} className="text-center text-muted-foreground py-8">No replacement records found</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -122,37 +90,12 @@ export default function Replacements() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-lg border border-border bg-card p-6">
-          <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Total Replacements
-          </h3>
-          <p className="text-3xl font-bold text-foreground">
-            {replacementAssets.reduce((sum, asset) => sum + (asset.replacement_times || 0), 0)}
-          </p>
-        </div>
-
-        <div className="rounded-lg border border-border bg-card p-6">
-          <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Equipment Replaced
-          </h3>
-          <p className="text-3xl font-bold text-foreground">{replacementAssets.length}</p>
-        </div>
-
-        <div className="rounded-lg border border-border bg-card p-6">
-          <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Most Replaced Type
-          </h3>
-          <p className="text-xl font-bold text-foreground">
-            {replacementAssets.length > 0 ? replacementAssets[0].name : "N/A"}
-          </p>
-        </div>
+        <div className="rounded-lg border border-border bg-card p-6"><h3 className="text-sm font-medium text-muted-foreground mb-2">Total Replacements</h3><p className="text-3xl font-bold text-foreground">{replacements.length}</p></div>
+        <div className="rounded-lg border border-border bg-card p-6"><h3 className="text-sm font-medium text-muted-foreground mb-2">Equipment Replaced</h3><p className="text-3xl font-bold text-foreground">{new Set(replacements.map((replacement) => replacement.item_id)).size}</p></div>
+        <div className="rounded-lg border border-border bg-card p-6"><h3 className="text-sm font-medium text-muted-foreground mb-2">Most Replaced Type</h3><p className="text-xl font-bold text-foreground">{replacements[0]?.name || 'N/A'}</p></div>
       </div>
 
-      <ReplacementFormModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={fetchAssets}
-      />
+      <ReplacementFormModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSuccess={fetchReplacements} />
     </div>
   );
 }

@@ -1,5 +1,8 @@
-import * as XLSX from 'xlsx';
 import { Asset } from '@/types/asset';
+
+async function loadXLSX() {
+  return import('xlsx');
+}
 
 export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
   const headers = [
@@ -77,7 +80,8 @@ export function exportToCSV(assets: Asset[], filename: string = 'assets.csv') {
   document.body.removeChild(link);
 }
 
-export function exportToExcel(assets: Asset[], filename: string = 'assets.xlsx') {
+export async function exportToExcel(assets: Asset[], filename: string = 'assets.xlsx') {
+  const XLSX = await loadXLSX();
   // Convert assets to worksheet format
   const worksheetData = assets.map((asset) => ({
     'Division': asset.division,
