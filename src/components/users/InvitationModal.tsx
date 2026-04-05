@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { createInvitation } from '@/lib/inventoryApi';
 
 const invitationSchema = z.object({
   email: z.string().trim().min(1, 'Email is required').email('Invalid email address'),
@@ -28,40 +28,15 @@ export default function InvitationModal({ open, onOpenChange, onInvitationSent }
     e.preventDefault();
 
     try {
-      // Validate form data
       const validatedData = invitationSchema.parse({ email, role });
-      
       setLoading(true);
-
-      // Generate a unique token
-      const token = crypto.randomUUID();
-      
-      // Set expiration to 7 days from now
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
-
-      // Get current user
-      const { data: { user } } = await supabase.auth.getUser();
-
-      // Create invitation
-      const { error } = await supabase
-        .from('invitations')
-        .insert({
-          email: validatedData.email,
-          role: validatedData.role,
-          token,
-          expires_at: expiresAt.toISOString(),
-          invited_by: user?.id,
-        });
-
-      if (error) throw error;
+      const { invitation } = await createInvitation(validatedData);
 
       toast.success('Invitation created successfully', {
-        description: `Invitation link: ${window.location.origin}/auth?token=${token}`,
+        description: `${window.location.origin}/auth?token=${invitation.token}`,
         duration: 10000,
       });
 
-      // Reset form
       setEmail('');
       setRole('');
       onInvitationSent();
@@ -70,8 +45,7 @@ export default function InvitationModal({ open, onOpenChange, onInvitationSent }
       if (error instanceof z.ZodError) {
         toast.error(error.errors[0].message);
       } else {
-        console.error('Error creating invitation:', error);
-        toast.error('Failed to create invitation');
+        toast.error(error instanceof Error ? error.message : 'Failed to create invitation');
       }
     } finally {
       setLoading(false);

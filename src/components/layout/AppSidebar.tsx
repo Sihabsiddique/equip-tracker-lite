@@ -12,19 +12,22 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useUserRole } from "@/hooks/useUserRole";
 
 const menuItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Assets", url: "/assets", icon: Package },
   { title: "Replacements", url: "/replacements", icon: RefreshCw },
   { title: "Reports", url: "/reports", icon: FileText },
-  { title: "Users", url: "/users", icon: Users },
-  { title: "Audit Logs", url: "/audit-logs", icon: Shield },
+  { title: "Users", url: "/users", icon: Users, adminOnly: true },
+  { title: "Audit Logs", url: "/audit-logs", icon: Shield, adminOnly: true },
 ];
 
 export function AppSidebar() {
   const { open } = useSidebar();
   const location = useLocation();
+  const { isAdmin } = useUserRole();
+  const visibleMenuItems = menuItems.filter((item) => !item.adminOnly || isAdmin);
 
   return (
     <Sidebar className="border-r border-sidebar-border">
@@ -39,7 +42,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => {
+              {visibleMenuItems.map((item) => {
                 const isActive = location.pathname === item.url;
                 return (
                   <SidebarMenuItem key={item.title}>

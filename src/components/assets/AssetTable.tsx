@@ -35,7 +35,7 @@ export function AssetTable({
   selectedIds = [],
   onSelectionChange 
 }: AssetTableProps) {
-  const { isAdmin, isVerifier } = useUserRole();
+  const { canDeleteAssets, canEditAssets } = useUserRole();
   const [currentPage, setCurrentPage] = useState(1);
   
   const totalPages = Math.ceil(assets.length / ITEMS_PER_PAGE);
@@ -79,7 +79,7 @@ export function AssetTable({
 
   return (
     <div className="space-y-4">
-      {isAdmin && onBulkDelete && selectedIds.length > 0 && (
+      {canDeleteAssets && onBulkDelete && selectedIds.length > 0 && (
         <div className="flex items-center gap-3 p-3 bg-destructive/10 border border-destructive/20 rounded-lg">
           <span className="text-sm font-medium">
             {selectedIds.length} asset{selectedIds.length !== 1 ? 's' : ''} selected
@@ -106,7 +106,7 @@ export function AssetTable({
         <Table>
           <TableHeader>
             <TableRow>
-              {isAdmin && onBulkDelete && (
+              {canDeleteAssets && onBulkDelete && (
                 <TableHead className="w-12">
                   <Checkbox
                     checked={allCurrentSelected}
@@ -136,7 +136,7 @@ export function AssetTable({
           <TableBody>
             {currentAssets.map((asset, index) => (
               <TableRow key={asset.id}>
-                {isAdmin && onBulkDelete && (
+                {canDeleteAssets && onBulkDelete && (
                   <TableCell>
                     <Checkbox
                       checked={selectedIds.includes(asset.id)}
@@ -184,7 +184,7 @@ export function AssetTable({
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
-                    {isVerifier && (
+                    {canEditAssets && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -193,7 +193,7 @@ export function AssetTable({
                         <Pencil className="h-4 w-4" />
                       </Button>
                     )}
-                    {isAdmin && (
+                    {canDeleteAssets && (
                       <Button
                         variant="ghost"
                         size="sm"

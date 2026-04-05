@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { Asset } from '@/types/asset';
 import { assetSchema } from '@/lib/validations';
 
@@ -32,6 +31,10 @@ export interface ImportResult {
 }
 
 export type ImportMode = 'insert' | 'update' | 'upsert';
+
+async function loadXLSX() {
+  return import('xlsx');
+}
 
 // Required column names for import
 const REQUIRED_COLUMNS = [
@@ -209,8 +212,9 @@ export function importFromExcel(file: File): Promise<ImportResult> {
   return new Promise((resolve) => {
     const reader = new FileReader();
 
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
+        const XLSX = await loadXLSX();
         const data = e.target?.result;
         const workbook = XLSX.read(data, { type: 'binary' });
         const sheetName = workbook.SheetNames[0];
@@ -359,7 +363,8 @@ export function importFromExcel(file: File): Promise<ImportResult> {
   });
 }
 
-export function downloadCorrectedTemplate(rowData?: ImportRowResult[]) {
+export async function downloadCorrectedTemplate(rowData?: ImportRowResult[]) {
+  const XLSX = await loadXLSX();
   // Generate template with correct column headers
   const headers = [
     'SL',
@@ -633,7 +638,8 @@ export function autoFixRows(rowResults: ImportRowResult[]): ImportRowResult[] {
   });
 }
 
-export function downloadTemplate() {
+export async function downloadTemplate() {
+  const XLSX = await loadXLSX();
   // Match the exact format from the provided Excel file
   const headers = [
     'SL',
